@@ -1,5 +1,6 @@
-import type { Board, Placement, WordFormed } from '@shared/types';
+import type { Board, GameState, Placement, WordFormed } from '@shared/types';
 import { premiumsForBoard } from '@shared/premiums.js';
+import { eruditLetterPoints } from './data/tiles-erudit.js';
 import { loadTileDistribution } from './data/index.js';
 
 const POINTS_BY_LETTER: Map<string, number> = (() => {
@@ -18,7 +19,7 @@ function pointsOfPlayedAs(letter: string): number {
 const LONG_WORD_MIN_LEN = 7;
 const LONG_WORD_BONUS = 5;
 
-export type ScoreMoveOpts = { centerBonusUsed: boolean };
+export type ScoreMoveOpts = { centerBonusUsed: boolean; tileSet?: GameState['tileSet'] };
 
 export type ScoreMoveResult = {
   totalScore: number;
@@ -34,6 +35,7 @@ export function scoreMove(
   opts: ScoreMoveOpts,
 ): ScoreMoveResult {
   const premiums = premiumsForBoard(board.length);
+  const letterPoints = opts.tileSet === 'erudit' ? eruditLetterPoints : pointsOfPlayedAs;
   let total = 0;
   const perWord: Array<WordFormed & { score: number }> = [];
 
@@ -43,7 +45,7 @@ export function scoreMove(
     for (const c of w.cells) {
       const cell = board[c.row]![c.col]!;
       // Blanks score 0; otherwise look up the played-as letter's canonical points.
-      const pts = cell.fromBlank ? 0 : pointsOfPlayedAs(cell.playedAs);
+      const pts = cell.fromBlank ? 0 : letterPoints(cell.playedAs);
       const premium = premiums[c.row]![c.col];
       let letterScore = pts;
       if (premium === 'DL') letterScore *= 2;

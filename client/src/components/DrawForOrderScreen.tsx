@@ -55,17 +55,20 @@ export function DrawForOrderScreen({ state, mySlot }: Props) {
         </div>
 
         <label className="relative mt-5 flex flex-wrap items-center justify-center gap-2 text-sm">
-          Поле
+          Поле и фишки
           <select
-            value={state.board.length}
+            value={state.tileSet ?? state.board.length}
             disabled={ds.round !== 1 || ds.draws.length > 0}
-            onChange={(e) => send({ type: 'setBoardSize',
-              size: e.target.value === String(LARGE_BOARD_SIZE) ? LARGE_BOARD_SIZE : STANDARD_BOARD_SIZE,
-            })}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value === 'erudit') send({ type: 'selectEruditTiles' });
+              else send({ type: 'setBoardSize', size: value === String(LARGE_BOARD_SIZE) ? LARGE_BOARD_SIZE : STANDARD_BOARD_SIZE });
+            }}
             className="rounded-md border border-ink/15 bg-white/70 px-2 py-1"
           >
             <option value={STANDARD_BOARD_SIZE}>Обычное · 15 × 15</option>
             <option value={LARGE_BOARD_SIZE}>Большое · 19 × 19 · {LARGE_TILE_COUNT} фишек</option>
+            <option value="erudit">Буквы Эрудита · 15 × 15 · 131 фишка</option>
           </select>
         </label>
         <SettingsSection settings={state.settings} accent={myFish.accent} />
