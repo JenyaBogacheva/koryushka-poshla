@@ -310,11 +310,15 @@ export class Game {
     return { ok: true, moveRecord, dictionaryWarnings };
   }
 
-  giveAssist(toSlot: Slot): { ok: true } | { ok: false; error: { kind: 'not-playing' } | { kind: 'invalid-helper' } } {
+  giveAssist(toSlot: Slot, helpedSlot?: Slot): { ok: true } | { ok: false; error: { kind: 'not-playing' } | { kind: 'invalid-helper' } } {
     if (this.state.phase !== 'playing') return { ok: false, error: { kind: 'not-playing' } };
-    if (toSlot !== 0 && toSlot !== 1 && toSlot !== 2) return { ok: false, error: { kind: 'invalid-helper' } };
+    if (toSlot === helpedSlot || (toSlot !== 0 && toSlot !== 1 && toSlot !== 2)) {
+      return { ok: false, error: { kind: 'invalid-helper' } };
+    }
     this.state.players[toSlot]!.score += 5;
-    this.state.events.push({ kind: 'assist', helperSlot: toSlot, points: 5, timestamp: Date.now() });
+    this.state.events.push({
+      kind: 'assist', helperSlot: toSlot, helpedSlot, points: 5, timestamp: Date.now(),
+    });
     return { ok: true };
   }
 
