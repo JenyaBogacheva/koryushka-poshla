@@ -371,11 +371,11 @@ describe('M4b server: settings', () => {
       send(a, { type: 'updateSettings', settings: { swapMinWordLen: 5, minWordLen: 3 } });
       // The change reaches the other clients too.
       const seen = await waitFor(b, hasSettings(5, 3));
-      expect(seen.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3 });
+      expect(seen.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1 });
 
       await driveDraws(bs);
       const playing = await waitFor(a, isStateWithPhase('playing'));
-      expect(playing.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3 });
+      expect(playing.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1 });
 
       // Locked now — the engine rejects further edits.
       send(a, { type: 'updateSettings', settings: { swapMinWordLen: 8, minWordLen: 2 } });

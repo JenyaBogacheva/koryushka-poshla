@@ -1,3 +1,5 @@
+import { tradesRemaining } from '@shared/trades.js';
+import { useGameStore } from '../store.js';
 import { useState } from 'react';
 import type { Player, Slot, Tile } from '@shared/types';
 import { sendOfferSwap } from '../ws.js';
@@ -31,6 +33,7 @@ function TileChip({ tile, selected, onClick }: { tile: Tile; selected: boolean; 
 }
 
 export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: Props) {
+  const remaining = useGameStore((s) => s.state === null ? 0 : tradesRemaining(s.state));
   const selectable = opponents.filter((p) => p.rackVisible);
   const [targetSlot, setTargetSlot] = useState<Slot | null>(selectable[0]?.slot ?? null);
   const [giveId, setGiveId] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
 
   const target = opponents.find((p) => p.slot === targetSlot) ?? null;
   const wordOk = cyrillicLen(word) >= minWordLen;
-  const canOffer = targetSlot !== null && giveId !== null && takeId !== null && wordOk;
+  const canOffer = remaining > 0 && targetSlot !== null && giveId !== null && takeId !== null && wordOk;
   const myFish = fishForSlot(mySlot);
 
   function submit() {
@@ -56,6 +59,8 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-heading text-2xl font-bold" style={{ color: myFish.deep }}>Обмен буквой</h2>
+
+        <p className="mt-1 text-sm text-ink-soft">Ещё обменов: {remaining} · 5 очков за плитку</p>
 
         {selectable.length === 0 ? (
           <p className="mt-3 text-ink-soft">Ни у кого не видно букв — обмен невозможен.</p>

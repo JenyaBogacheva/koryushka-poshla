@@ -206,6 +206,6 @@ export function sendRespondSwap(accept: boolean): void {
 export function sendCancelSwap(): void {
   send({ type: 'cancelSwap' });
 }
-export function sendUpdateSettings(settings: GameSettings): void {
+export function sendUpdateSettings(settings: Partial<GameSettings>): void {
   send({ type: 'updateSettings', settings });
 }

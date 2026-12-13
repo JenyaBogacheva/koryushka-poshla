@@ -88,7 +88,7 @@ export type SwapOffer = {
   toSlot: Slot;          // chosen giver (+5 on accept)
   giveTileId: string;    // initiator's tile → moves to target on accept
   takeTileId: string;    // target's tile → moves to initiator on accept
-  word: string;          // declared cool word (≥ 7 Cyrillic letters)
+  word: string;          // declared cool word (minimum set by the lobby)
   phrase: string;        // celebratory line chosen server-side
   createdAt: number;
 };
@@ -149,9 +149,11 @@ export type GamePhase = 'waiting' | 'drawing' | 'playing' | 'finished';
 export type GameSettings = {
   swapMinWordLen: number; // cool-word swap: declared word must be ≥ this many Cyrillic letters
   minWordLen: number;     // every word a move forms must be ≥ this many letters
+  maxTradesPerTurn: number; // maximum accepted one-tile trades on each turn
 };
 
-export const DEFAULT_SETTINGS: GameSettings = { swapMinWordLen: 7, minWordLen: 2 };
+export const MAX_TRADES_PER_TURN = 7;
+export const DEFAULT_SETTINGS: GameSettings = { swapMinWordLen: 6, minWordLen: 3, maxTradesPerTurn: 1 };
 
 export type HelpSuggestion = { slot: Slot; word: string };
 
@@ -224,7 +226,7 @@ export type ClientMessage =
   | { type: 'respondSwap'; accept: boolean }
   | { type: 'cancelSwap' }
   | { type: 'toggleRackVisible'; visible: boolean }
-  | { type: 'updateSettings'; settings: GameSettings }
+  | { type: 'updateSettings'; settings: Partial<GameSettings> }
   | { type: 'endGame' }
   | { type: 'revertLastTurn' }
   | { type: 'newGame' }

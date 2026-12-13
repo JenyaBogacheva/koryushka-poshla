@@ -1,5 +1,6 @@
+import { tradesRemaining } from '@shared/trades.js';
 import type { GameState, GameSettings, Player, Slot, Tile, Placement, MoveRecord, WordFormed, Letter } from '@shared/types';
-import { DEFAULT_SETTINGS } from '@shared/types.js';
+import { DEFAULT_SETTINGS, MAX_TRADES_PER_TURN } from '@shared/types.js';
 import { createBag, drawTiles, returnTiles, makeRng, bagFromTiles, type Bag } from './bag.js';
 import { addTilesToRack, removeTilesFromRack, redrawEligible, isAllVowels } from './rack.js';
 import { createEmptyBoard, applyPlacements, isEmpty, extractWordsFormed } from './board.js';
@@ -36,11 +37,15 @@ const SETTING_MIN = 2;
 const SETTING_MAX = 15;
 
 function sanitizeSettings(s: GameSettings): GameSettings {
-  const clampInt = (v: number): number => {
-    const n = Number.isFinite(v) ? Math.round(v) : SETTING_MIN;
-    return Math.max(SETTING_MIN, Math.min(SETTING_MAX, n));
+  const clampInt = (v: number, min: number, max: number): number => {
+    const n = Number.isFinite(v) ? Math.round(v) : min;
+    return Math.max(min, Math.min(max, n));
   };
-  return { swapMinWordLen: clampInt(s.swapMinWordLen), minWordLen: clampInt(s.minWordLen) };
+  return {
+    swapMinWordLen: clampInt(s.swapMinWordLen, SETTING_MIN, SETTING_MAX),
+    minWordLen: clampInt(s.minWordLen, SETTING_MIN, SETTING_MAX),
+    maxTradesPerTurn: clampInt(s.maxTradesPerTurn, 1, MAX_TRADES_PER_TURN),
+  };
 }
 
 export class Game {
@@ -96,9 +101,12 @@ export class Game {
     if ((cloned as { help?: unknown }).help === undefined) {
       cloned.help = { revealed: false, suggestions: [] };
     }
-    if ((cloned as { settings?: unknown }).settings === undefined) {
-      cloned.settings = { ...DEFAULT_SETTINGS };
-    }
+    const savedSettings: Partial<GameSettings> | undefined = cloned.settings;
+    cloned.settings = {
+      swapMinWordLen: savedSettings?.swapMinWordLen ?? 7,
+      minWordLen: savedSettings?.minWordLen ?? 2,
+      maxTradesPerTurn: savedSettings?.maxTradesPerTurn ?? DEFAULT_SETTINGS.maxTradesPerTurn,
+    };
     const bag = bagFromTiles(cloned.bag, makeRng(Date.now()));
     cloned.bag = bag.tiles;
     type Mutable = {
@@ -124,11 +132,11 @@ export class Game {
    * Update house-rule settings. Editable only before play begins (the жребий screen);
    * once a game is 'playing' the rules are locked so mid-game moves score consistently.
    */
-  updateSettings(settings: GameSettings): void {
+  updateSettings(settings: Partial<GameSettings>): void {
     if (this.state.phase !== 'drawing') {
       throw new Error('Настройки можно менять только до начала игры');
     }
-    this.state.settings = sanitizeSettings(settings);
+    this.state.settings = sanitizeSettings({ ...this.state.settings, ...settings });
   }
 
   startGame(): void {
@@ -345,11 +353,12 @@ export class Game {
 
   /**
    * Offer to trade one of your tiles for one of another player's, on your turn.
-   * Honor-system "cool word" gate: the declared word must be ≥ 7 Cyrillic letters,
+   * Honor-system "cool word" gate: the declared word must meet the configured minimum,
    * but is never verified. Stores a pending offer; the target responds via respondSwap.
    */
   offerSwap(fromSlot: Slot, toSlot: Slot, giveTileId: string, takeTileId: string, word: string): void {
     this.assertTurn(fromSlot);
+    if (tradesRemaining(this.state) === 0) throw new Error('Лимит обменов на этот ход исчерпан');
     if (this.state.pendingSwap !== null) throw new Error('Обмен уже предложен');
     if (toSlot === fromSlot || (toSlot !== 0 && toSlot !== 1 && toSlot !== 2)) {
       throw new Error('Неверный игрок для обмена');

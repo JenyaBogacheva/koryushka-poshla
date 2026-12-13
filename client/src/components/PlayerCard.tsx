@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { DEFAULT_SETTINGS } from '@shared/types.js';
 import type { BadgeKind, Player, Slot } from '@shared/types';
 import { Rack } from './Rack.js';
 import { BadgeStrip } from './BadgeStrip.js';
@@ -26,7 +27,7 @@ export function PlayerCard({ player, isCurrentTurn }: Props) {
   const phase = useGameStore((s) => s.state?.phase ?? 'waiting');
   const bagLeft = useGameStore((s) => s.state?.bag.length ?? 0);
   const help = useGameStore((s) => s.state?.help);
-  const swapMinWordLen = useGameStore((s) => s.state?.settings?.swapMinWordLen ?? 7);
+  const swapMinWordLen = useGameStore((s) => s.state?.settings.swapMinWordLen ?? DEFAULT_SETTINGS.swapMinWordLen);
   const [passOpen, setPassOpen] = useState(false);
   const [swapAllOpen, setSwapAllOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);

@@ -1028,23 +1028,23 @@ describe('Game — settings', () => {
     }
   }
 
-  it('defaults to swapMinWordLen 7 and minWordLen 2', () => {
+  it('uses six letters for a trade, three for play and one trade per turn in new games', () => {
     const g = new Game({ seed: 1 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 7, minWordLen: 2 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 3, maxTradesPerTurn: 1 });
   });
 
   it('updates settings during the drawing phase', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 5, minWordLen: 3 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 3 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1 });
   });
 
   it('clamps out-of-range and non-integer values', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 99, minWordLen: 0 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 15, minWordLen: 2 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 15, minWordLen: 2, maxTradesPerTurn: 1 });
     g.updateSettings({ swapMinWordLen: 4.6, minWordLen: NaN });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 2 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 2, maxTradesPerTurn: 1 });
   });
 
   it('refuses to update settings once playing', () => {
@@ -1053,16 +1053,16 @@ describe('Game — settings', () => {
     expect(() => g.updateSettings({ swapMinWordLen: 5, minWordLen: 3 })).toThrow();
   });
 
-  it('settings survive a fromState round-trip; old saves get defaults', () => {
+  it('settings survive a fromState round-trip; old saves keep the old length rules', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 6, minWordLen: 4 });
     const restored = Game.fromState(g.snapshot());
-    expect(restored.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 4 });
+    expect(restored.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 4, maxTradesPerTurn: 1 });
 
     const legacy = g.snapshot() as Record<string, unknown>;
     delete legacy['settings'];
     const migrated = Game.fromState(legacy as unknown as import('@shared/types').GameState);
-    expect(migrated.snapshot().settings).toEqual({ swapMinWordLen: 7, minWordLen: 2 });
+    expect(migrated.snapshot().settings).toEqual({ swapMinWordLen: 7, minWordLen: 2, maxTradesPerTurn: 1 });
   });
 
   it('rejects a move whose word is shorter than minWordLen', () => {
@@ -1082,8 +1082,10 @@ describe('Game — settings', () => {
     if (!res.ok) expect(res.error.kind).toBe('word-too-short');
   });
 
-  it('accepts the same 2-letter move under the default minWordLen of 2', () => {
-    const g = makeReadyGame(3);
+  it('accepts a 2-letter move when the lobby explicitly sets minWordLen to 2', () => {
+    const g = makeDrawingGame(3);
+    g.updateSettings({ minWordLen: 2 });
+    drawToPlaying(g);
     const first = g.snapshot().turnIndex;
     const rack = g.snapshot().players[first]!.rack;
     const [t0, t1] = [rack[0]!, rack[1]!];
@@ -1128,6 +1130,35 @@ describe('Game — settings', () => {
     const res = g2.submitMove(0, placements);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.kind).toBe('word-too-short');
+  });
+
+  it('charges per accepted trade across partners and enforces the limit after a reload', () => {
+    const g = makeDrawingGame(7);
+    g.updateSettings({ maxTradesPerTurn: 2 });
+    drawToPlaying(g);
+    const initial = g.snapshot();
+    const from = initial.turnIndex;
+    const first = nextInTurnOrder(initial.turnOrder, from);
+    const second = nextInTurnOrder(initial.turnOrder, first);
+    const offer = (game: Game, to: Slot) => {
+      const s = game.snapshot();
+      game.offerSwap(from, to, s.players[from].rack[0]!.id, s.players[to].rack[0]!.id, 'КАРЕТА');
+    };
+    offer(g, first);
+    g.respondSwap(first, false);
+    offer(g, first);
+    g.respondSwap(first, true);
+    const reloaded = Game.fromState(g.snapshot());
+    offer(reloaded, second);
+    reloaded.respondSwap(second, true);
+    expect(() => offer(reloaded, first)).toThrow(/Лимит/);
+    expect(reloaded.snapshot().players[from].score).toBe(-10);
+    expect(reloaded.snapshot().players[first].score).toBe(5);
+    expect(reloaded.snapshot().players[second].score).toBe(5);
+    reloaded.passTurn(from);
+    reloaded.passTurn(first);
+    reloaded.passTurn(second);
+    expect(() => offer(reloaded, first)).not.toThrow();
   });
 
   it('honors a custom swapMinWordLen in offerSwap', () => {

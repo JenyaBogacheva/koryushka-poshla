@@ -1,3 +1,4 @@
+import { MAX_TRADES_PER_TURN } from '@shared/types.js';
 import type { GameState, GameSettings, Slot } from '@shared/types';
 import { sendDrawTile, sendUpdateSettings } from '../ws.js';
 import { fishForSlot } from '../fish.js';
@@ -60,9 +61,7 @@ export function DrawForOrderScreen({ state, mySlot }: Props) {
 }
 
 function SettingsSection({ settings, accent }: { settings: GameSettings; accent: string }) {
-  const update = (patch: Partial<GameSettings>): void => {
-    sendUpdateSettings({ ...settings, ...patch });
-  };
+  const update = sendUpdateSettings;
   return (
     <div
       className="relative mt-6 rounded-xl px-4 py-3 text-left"
@@ -73,7 +72,7 @@ function SettingsSection({ settings, accent }: { settings: GameSettings; accent:
       </div>
       <SettingRow
         label="Мин. длина слова"
-        hint="Ходы с более коротким словом не принимаются"
+        hint="До тех пор, пока в мешке есть буквы"
         value={settings.minWordLen}
         accent={accent}
         onChange={(v) => update({ minWordLen: v })}
@@ -84,6 +83,15 @@ function SettingsSection({ settings, accent }: { settings: GameSettings; accent:
         value={settings.swapMinWordLen}
         accent={accent}
         onChange={(v) => update({ swapMinWordLen: v })}
+      />
+      <SettingRow
+        label="Обменов за ход"
+        hint="5 очков за каждую полученную плитку"
+        value={settings.maxTradesPerTurn}
+        min={1}
+        max={MAX_TRADES_PER_TURN}
+        accent={accent}
+        onChange={(v) => update({ maxTradesPerTurn: v })}
       />
       <p className="mt-2 text-center text-xs italic text-ink-soft">
         Можно менять только сейчас, до начала игры.
@@ -98,10 +106,12 @@ type SettingRowProps = {
   value: number;
   accent: string;
   onChange: (value: number) => void;
+  min?: number;
+  max?: number;
 };
 
-function SettingRow({ label, hint, value, accent, onChange }: SettingRowProps) {
-  const clamp = (v: number): number => Math.max(SETTING_MIN, Math.min(SETTING_MAX, v));
+function SettingRow({ label, hint, value, accent, onChange, min = SETTING_MIN, max = SETTING_MAX }: SettingRowProps) {
+  const clamp = (v: number): number => Math.max(min, Math.min(max, v));
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
       <div className="min-w-0">
@@ -111,11 +121,11 @@ function SettingRow({ label, hint, value, accent, onChange }: SettingRowProps) {
         <div className="text-xs leading-tight text-ink-soft">{hint}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <StepButton label="−" disabled={value <= SETTING_MIN} accent={accent} onClick={() => onChange(clamp(value - 1))} />
+        <StepButton label="−" disabled={value <= min} accent={accent} onClick={() => onChange(clamp(value - 1))} />
         <span className="font-heading w-6 text-center font-bold" style={{ fontSize: 20 }}>
           {value}
         </span>
-        <StepButton label="+" disabled={value >= SETTING_MAX} accent={accent} onClick={() => onChange(clamp(value + 1))} />
+        <StepButton label="+" disabled={value >= max} accent={accent} onClick={() => onChange(clamp(value + 1))} />
       </div>
     </div>
   );

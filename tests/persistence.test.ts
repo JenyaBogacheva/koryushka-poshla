@@ -35,7 +35,7 @@ const sampleState = (): GameState => ({
   drawState: null,
   pendingSwap: null,
   help: { revealed: false, suggestions: [] },
-  settings: { swapMinWordLen: 7, minWordLen: 2 },
+  settings: { swapMinWordLen: 7, minWordLen: 2, maxTradesPerTurn: 1 },
 });
 
 describe('persistence', () => {
