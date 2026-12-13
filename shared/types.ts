@@ -1,5 +1,3 @@
-import type { WordCheckReply } from './wordCheck.js';
-
 // Russian alphabet letter (one Cyrillic codepoint).
 export type Letter = string; // single Cyrillic uppercase character
 
@@ -239,7 +237,7 @@ export type MovePreview =
   | { ok: false; reason: string };
 
 export type ServerMessage =
-  | WordCheckReply
+  | import('./wordCheck.js').WordCheckReply
   | { type: 'lobby'; slots: [LobbySlot, LobbySlot, LobbySlot] }
   | { type: 'state'; state: GameState }
   | { type: 'moveAccepted'; moveRecord: MoveRecord; dictionaryWarnings: string[] }
