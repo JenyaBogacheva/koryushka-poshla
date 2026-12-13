@@ -1,3 +1,5 @@
+import { LARGE_BOARD_SIZE, STANDARD_BOARD_SIZE, type BoardSize } from '@shared/boardSize.js';
+import { loadLargeTileDistribution } from './data/index.js';
 import type { GameState, GameSettings, Player, Slot, Tile, Placement, MoveRecord, WordFormed, Letter } from '@shared/types';
 import { DEFAULT_SETTINGS } from '@shared/types.js';
 import { createBag, drawTiles, returnTiles, makeRng, bagFromTiles, type Bag } from './bag.js';
@@ -138,6 +140,17 @@ export class Game {
     this.state.phase = 'drawing';
     this.state.drawState = { round: 1, candidates: [0, 1, 2], draws: [], rankedTop: [], rankedBottom: [] };
     this.initialDrawSnapshot = null;
+  }
+
+  setBoardSize(size: BoardSize): void {
+    if (size !== STANDARD_BOARD_SIZE && size !== LARGE_BOARD_SIZE) throw new Error('Неверный размер поля');
+    if (this.state.phase !== 'drawing' || this.state.drawState?.round !== 1 || this.state.drawState.draws.length > 0) {
+      throw new Error('Поле можно поменять до первого жребия');
+    }
+    if (size === this.state.board.length) return;
+    this.state.board = createEmptyBoard(size);
+    this.bag = createBag(this.bag.rng, size === LARGE_BOARD_SIZE ? loadLargeTileDistribution() : undefined);
+    this.state.bag = this.bag.tiles;
   }
 
   drawForOrderTile(slot: Slot): void {

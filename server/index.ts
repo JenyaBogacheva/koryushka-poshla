@@ -273,6 +273,9 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
         case 'revertLastTurn':
           handleEngineAction(ws, () => game!.revertLastTurn(slot));
           return;
+        case 'setBoardSize':
+          handleEngineAction(ws, () => game!.setBoardSize(msg.size));
+          return;
         case 'drawTile':
           handleEngineAction(ws, () => game!.drawForOrderTile(slot));
           return;

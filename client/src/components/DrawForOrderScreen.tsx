@@ -1,5 +1,6 @@
 import type { GameState, GameSettings, Slot } from '@shared/types';
-import { sendDrawTile, sendUpdateSettings } from '../ws.js';
+import { LARGE_BOARD_SIZE, LARGE_TILE_COUNT, STANDARD_BOARD_SIZE } from '@shared/boardSize.js';
+import { send, sendDrawTile, sendUpdateSettings } from '../ws.js';
 import { fishForSlot } from '../fish.js';
 
 const SETTING_MIN = 2;
@@ -23,7 +24,7 @@ export function DrawForOrderScreen({ state, mySlot }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
-        className="relative w-[34rem] max-w-[90vw] overflow-hidden rounded-2xl p-7 text-center"
+        className="relative max-h-[95dvh] w-[34rem] max-w-[90vw] overflow-y-auto rounded-2xl p-7 text-center"
         style={{
           background: 'var(--color-panel)',
           boxShadow: '0 20px 60px rgba(40,30,15,0.35), 0 0 0 1px rgba(60,50,35,0.08)',
@@ -53,6 +54,20 @@ export function DrawForOrderScreen({ state, mySlot }: Props) {
           ))}
         </div>
 
+        <label className="relative mt-5 flex flex-wrap items-center justify-center gap-2 text-sm">
+          Поле
+          <select
+            value={state.board.length}
+            disabled={ds.round !== 1 || ds.draws.length > 0}
+            onChange={(e) => send({ type: 'setBoardSize',
+              size: e.target.value === String(LARGE_BOARD_SIZE) ? LARGE_BOARD_SIZE : STANDARD_BOARD_SIZE,
+            })}
+            className="rounded-md border border-ink/15 bg-white/70 px-2 py-1"
+          >
+            <option value={STANDARD_BOARD_SIZE}>Обычное · 15 × 15</option>
+            <option value={LARGE_BOARD_SIZE}>Большое · 19 × 19 · {LARGE_TILE_COUNT} фишек</option>
+          </select>
+        </label>
         <SettingsSection settings={state.settings} accent={myFish.accent} />
       </div>
     </div>
