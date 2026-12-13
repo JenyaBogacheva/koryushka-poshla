@@ -11,6 +11,7 @@ import { createEmptyBoard } from './board.js';
 import { createSeats, seat, unseat, allSeated, namesInSlotOrder, type Seats } from './connections.js';
 import { saveActiveGame, loadActiveGame, archiveFinishedGame, listGameSummaries, loadArchive } from './persistence.js';
 import { loadFamilyConfig, type FamilyConfig } from './family.js';
+import { createWordChecker } from './wordCheck.js';
 import { createIpThrottle } from './rateLimit.js';
 import type { IncomingMessage } from 'node:http';
 
@@ -33,6 +34,10 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
   const dataDir = opts.dataDir ?? path.resolve(process.cwd(), 'data');
 
   const app = express();
+  const checkWord = createWordChecker({
+    apiKey: process.env.OPENAI_API_KEY?.trim(),
+    model: process.env.OPENAI_WORD_CHECK_MODEL?.trim() || undefined,
+  });
 
   app.get('/api/history', (_req, res) => {
     res.json(listGameSummaries(dataDir));
@@ -275,6 +280,15 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
           return;
         case 'drawTile':
           handleEngineAction(ws, () => game!.drawForOrderTile(slot));
+          return;
+        case 'checkWord':
+          if (Number.isSafeInteger(msg.requestId)) {
+            void checkWord(msg.word).then((result) => {
+              sendMsg(ws, { type: 'wordCheckResult', requestId: msg.requestId, result });
+            }).catch(() => {
+              sendMsg(ws, { type: 'error', message: 'Проверка слова временно недоступна' });
+            });
+          }
           return;
         case 'previewMove': {
           if (game === null) return;

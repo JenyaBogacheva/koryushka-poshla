@@ -1,3 +1,4 @@
+import type { WordCheckReply } from '@shared/wordCheck';
 import { create } from 'zustand';
 import type { DrawState, GameState, Letter, LobbySlot, MovePreview, Slot } from '@shared/types';
 
@@ -37,6 +38,7 @@ type Store = {
   lastPlacedSlot: Slot | null;
   drawState: DrawState | null;
   movePreview: MovePreview | null;
+  wordCheckReply: WordCheckReply | null;
   setMovePreview: (preview: MovePreview | null) => void;
   setState: (state: GameState) => void;
   setConnected: (connected: boolean) => void;
@@ -67,6 +69,7 @@ export const useGameStore = create<Store>((set) => ({
   lastPlacedSlot: null,
   drawState: null,
   movePreview: null,
+  wordCheckReply: null,
   setMovePreview: (movePreview) => set({ movePreview }),
   // Keep only the active player's live draft across snapshots: unrelated broadcasts
   // (assist, suggestions, reconnect) mid-turn shouldn't make their staged tiles

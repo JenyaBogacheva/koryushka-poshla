@@ -10,6 +10,7 @@ import { SlotPicker } from './components/SlotPicker.js';
 import { LetterPicker } from './components/LetterPicker.js';
 import { WaitingRoom } from './components/WaitingRoom.js';
 import { ActionBar } from './components/ActionBar.js';
+import { WordChecker } from './components/WordChecker.js';
 import { MoveLog } from './components/MoveLog.js';
 import { SwapBanner } from './components/SwapBanner.js';
 import { BagIndicator } from './components/BagIndicator.js';
@@ -227,6 +228,7 @@ export function App() {
           {state.players.map((p) => (
             <PlayerCard key={p.slot} player={p} isCurrentTurn={p.slot === state.turnIndex && state.phase === 'playing'} />
           ))}
+          {state.phase === 'playing' && <WordChecker />}
           <ActionBar />
           <MoveLog state={state} />
         </aside>
