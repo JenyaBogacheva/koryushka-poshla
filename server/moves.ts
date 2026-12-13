@@ -1,7 +1,8 @@
 import type { Board, Placement, Tile } from '@shared/types';
 import { isSubstitutionAllowed, isCyrillicLetter } from './letters.js';
 
-export const SIZE = 15;
+import { inRange } from './board.js';
+export { SIZE } from './board.js';
 
 export type MoveError =
   | { kind: 'no-placements' }
@@ -19,12 +20,6 @@ export type MoveError =
 
 export type MoveValidation = { ok: true } | { ok: false; error: MoveError };
 
-function inRange(row: number, col: number): boolean {
-  return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
-}
-
-const CENTER_ROW = 7, CENTER_COL = 7;
-
 export function validateMove(
   board: Board,
   rack: Tile[],
@@ -38,7 +33,7 @@ export function validateMove(
   const usedTileIds = new Set<string>();
 
   for (const p of placements) {
-    if (!inRange(p.row, p.col)) {
+    if (!inRange(board, p.row, p.col)) {
       return { ok: false, error: { kind: 'out-of-range', row: p.row, col: p.col } };
     }
     const key = `${p.row},${p.col}`;
@@ -67,7 +62,8 @@ export function validateMove(
 
   // Connectivity / first-move rules.
   if (isFirstMove) {
-    if (!targets.has(`${CENTER_ROW},${CENTER_COL}`)) {
+    const center = Math.floor(board.length / 2);
+    if (!targets.has(`${center},${center}`)) {
       return { ok: false, error: { kind: 'first-move-must-cover-center' } };
     }
     // All placements must form exactly one connected group.
@@ -128,7 +124,7 @@ export function validateMove(
     const touchesExisting = group.some(({ row, col }) =>
       [[-1,0],[1,0],[0,-1],[0,1]].some(([dr, dc]) => {
         const r = row + dr!, c = col + dc!;
-        return inRange(r, c) && board[r]![c] !== null;
+        return inRange(board, r, c) && board[r]![c] !== null;
       }),
     );
     if (!touchesExisting) {

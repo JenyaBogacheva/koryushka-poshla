@@ -1,3 +1,4 @@
+import { STANDARD_BOARD_SIZE } from '@shared/boardSize.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DndContext, type DragEndEvent } from '@dnd-kit/core';
 import type { Letter, Slot, Tile as TileT } from '@shared/types';
@@ -45,7 +46,7 @@ export function App() {
   const pendingPlacements = useGameStore((s) => s.pendingPlacements);
 
   const [pendingBlank, setPendingBlank] = useState<PendingDrop | null>(null);
-  const boardSquareSize = useResponsiveBoardSize();
+  const boardSquareSize = useResponsiveBoardSize(state?.board.length ?? STANDARD_BOARD_SIZE);
 
   useEffect(() => {
     connect();
@@ -188,7 +189,7 @@ export function App() {
             Выйти
           </button>
         </nav>
-        <div className="relative flex h-full min-h-0 flex-col items-center gap-6">
+        <div className="relative flex h-full min-h-0 min-w-0 flex-col items-center gap-6">
           {/* Header — walking koryushka in the active player's color + handwritten title */}
           <header className="flex w-full items-center gap-6 self-start" style={{ marginLeft: 6 }}>
             <div className="relative shrink-0" style={{ width: 170, height: 80 }}>
@@ -276,17 +277,18 @@ function Center({ children }: { children: ReactNode }) {
 
 // Board square size that fits the viewport. Reserves vertical space for header,
 // padding, ErrorBanner, and bottom margin.
-function useResponsiveBoardSize(): number {
-  const [size, setSize] = useState<number>(() => computeBoardSize());
+function useResponsiveBoardSize(boardSize: number): number {
+  const [size, setSize] = useState<number>(() => computeBoardSize(boardSize));
   useEffect(() => {
-    const onResize = (): void => setSize(computeBoardSize());
+    const onResize = (): void => setSize(computeBoardSize(boardSize));
+    onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [boardSize]);
   return size;
 }
 
-function computeBoardSize(): number {
+function computeBoardSize(boardSize: number): number {
   if (typeof window === 'undefined') return 42;
   const VERTICAL_CHROME = 200; // header + main paddings + ErrorBanner row + breathing room
   // Mirror the grid-template-columns clamp(280px, 26vw, 360px) used by the aside.
@@ -294,8 +296,8 @@ function computeBoardSize(): number {
   const HORIZONTAL_CHROME = asideWidth + 80; // aside + main horizontal padding + gap
   const availableH = window.innerHeight - VERTICAL_CHROME;
   const availableW = window.innerWidth - HORIZONTAL_CHROME;
-  const fromHeight = Math.floor(availableH / 15);
-  const fromWidth = Math.floor(availableW / 15);
+  const fromHeight = Math.floor(availableH / boardSize);
+  const fromWidth = Math.floor(availableW / boardSize);
   // Floor at 24 (legibility), no upper cap — fill the available viewport.
   return Math.max(24, Math.min(fromHeight, fromWidth));
 }

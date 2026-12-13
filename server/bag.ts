@@ -20,8 +20,7 @@ export type Bag = {
   rng: Rng;
 };
 
-export function createBag(rng: Rng): Bag {
-  const dist = loadTileDistribution();
+export function createBag(rng: Rng, dist = loadTileDistribution()): Bag {
   const tiles: Tile[] = [];
   let nextId = 0;
   for (const entry of dist) {
