@@ -1,3 +1,5 @@
+import type { WordCheckReply } from './wordCheck.js';
+
 // Russian alphabet letter (one Cyrillic codepoint).
 export type Letter = string; // single Cyrillic uppercase character
 
@@ -229,13 +231,15 @@ export type ClientMessage =
   | { type: 'revertLastTurn' }
   | { type: 'newGame' }
   | { type: 'drawTile' }
-  | { type: 'previewMove'; placements: Placement[] };
+  | { type: 'previewMove'; placements: Placement[] }
+  | { type: 'checkWord'; requestId: number; word: string };
 
 export type MovePreview =
   | { ok: true; totalScore: number; bingoBonus: boolean; wordsFormed: WordFormed[]; dictionaryWarnings: string[] }
   | { ok: false; reason: string };
 
 export type ServerMessage =
+  | WordCheckReply
   | { type: 'lobby'; slots: [LobbySlot, LobbySlot, LobbySlot] }
   | { type: 'state'; state: GameState }
   | { type: 'moveAccepted'; moveRecord: MoveRecord; dictionaryWarnings: string[] }
