@@ -212,6 +212,7 @@ export type BadgeKind =
 
 export type ClientMessage =
   | { type: 'join'; slot: Slot; name: string; password: string }
+  | { type: 'checkWord'; requestId: number; word: string }
   | { type: 'submitMove'; placements: Placement[] }
   | { type: 'giveAssist'; toSlot: Slot }
   | { type: 'suggestWord'; word: string }
@@ -229,8 +230,7 @@ export type ClientMessage =
   | { type: 'revertLastTurn' }
   | { type: 'newGame' }
   | { type: 'drawTile' }
-  | { type: 'previewMove'; placements: Placement[] }
-  | { type: 'checkWord'; requestId: number; word: string };
+  | { type: 'previewMove'; placements: Placement[] };
 
 export type MovePreview =
   | { ok: true; totalScore: number; bingoBonus: boolean; wordsFormed: WordFormed[]; dictionaryWarnings: string[] }
