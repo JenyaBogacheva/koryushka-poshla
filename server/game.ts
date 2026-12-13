@@ -1,4 +1,6 @@
 import { LARGE_BOARD_SIZE, STANDARD_BOARD_SIZE, type BoardSize } from '@shared/boardSize.js';
+import { loadEruditTileDistribution, eruditLetterPoints } from './data/tiles-erudit.js';
+import { SUBSTITUTIONS } from '@shared/letters.js';
 import { loadLargeTileDistribution } from './data/index.js';
 import type { GameState, GameSettings, Player, Slot, Tile, Placement, MoveRecord, WordFormed, Letter } from '@shared/types';
 import { DEFAULT_SETTINGS } from '@shared/types.js';
@@ -142,15 +144,38 @@ export class Game {
     this.initialDrawSnapshot = null;
   }
 
-  setBoardSize(size: BoardSize): void {
-    if (size !== STANDARD_BOARD_SIZE && size !== LARGE_BOARD_SIZE) throw new Error('Неверный размер поля');
+  private assertPresetEditable(): void {
     if (this.state.phase !== 'drawing' || this.state.drawState?.round !== 1 || this.state.drawState.draws.length > 0) {
-      throw new Error('Поле можно поменять до первого жребия');
+      throw new Error('Поле и фишки можно поменять до первого жребия');
     }
-    if (size === this.state.board.length) return;
+  }
+
+  setBoardSize(size: BoardSize): void {
+    this.assertPresetEditable();
+    if (size !== STANDARD_BOARD_SIZE && size !== LARGE_BOARD_SIZE) throw new Error('Неверный размер поля');
+    if (size === this.state.board.length && this.state.tileSet === undefined) return;
+    this.resetBoard(size);
+  }
+
+  selectEruditTiles(): void {
+    this.assertPresetEditable();
+    if (this.state.tileSet === 'erudit') return;
+    this.resetBoard(STANDARD_BOARD_SIZE, 'erudit');
+  }
+
+  private resetBoard(size: BoardSize, tileSet?: GameState['tileSet']): void {
+    const distribution = tileSet === 'erudit' ? loadEruditTileDistribution()
+      : size === LARGE_BOARD_SIZE ? loadLargeTileDistribution() : undefined;
+    this.bag = createBag(this.bag.rng, distribution);
+    if (tileSet === 'erudit') {
+      for (const tile of this.bag.tiles) {
+        const substitute = SUBSTITUTIONS[tile.letter];
+        if (substitute !== undefined) tile.alternatePoints = eruditLetterPoints(substitute);
+      }
+    }
     this.state.board = createEmptyBoard(size);
-    this.bag = createBag(this.bag.rng, size === LARGE_BOARD_SIZE ? loadLargeTileDistribution() : undefined);
     this.state.bag = this.bag.tiles;
+    this.state.tileSet = tileSet;
   }
 
   drawForOrderTile(slot: Slot): void {
@@ -290,7 +315,7 @@ export class Game {
 
     applyPlacements(this.state.board, placements, placedTiles);
     const words = extractWordsFormed(this.state.board, placements);
-    const score = scoreMove(this.state.board, words, placements, { centerBonusUsed: this.state.centerBonusUsed });
+    const score = scoreMove(this.state.board, words, placements, { centerBonusUsed: this.state.centerBonusUsed, tileSet: this.state.tileSet });
 
     player.score += score.totalScore;
     if (score.centerNowUsed) this.state.centerBonusUsed = true;
@@ -452,7 +477,7 @@ export class Game {
     const previewBoard = structuredClone(this.state.board);
     applyPlacements(previewBoard, placements, placedTiles);
     const words = extractWordsFormed(previewBoard, placements);
-    const score = scoreMove(previewBoard, words, placements, { centerBonusUsed: this.state.centerBonusUsed });
+    const score = scoreMove(previewBoard, words, placements, { centerBonusUsed: this.state.centerBonusUsed, tileSet: this.state.tileSet });
     const dictionaryWarnings = checkWords(words.map((w) => w.word));
 
     return {

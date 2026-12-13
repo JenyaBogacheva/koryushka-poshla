@@ -10,6 +10,7 @@ export type Tile = {
   letter: Letter;      // physical letter on the tile; '' for blanks
   points: number;      // tile's printed point value (0 for blanks)
   isBlank: boolean;
+  alternatePoints?: number; // value of the house-rule substitute in a variant tile set
 };
 
 export type Cell = {
@@ -171,6 +172,7 @@ export type GameState = {
   turnIndex: Slot;
   turnOrder: [Slot, Slot, Slot]; // play order for the whole game, decided by the жребий draw
   board: Board;
+  tileSet?: 'erudit'; // absent for family tile sets and legacy games
   bag: Tile[];
   centerBonusUsed: boolean;
   events: GameEvent[];
@@ -232,6 +234,7 @@ export type ClientMessage =
   | { type: 'newGame' }
   | { type: 'drawTile' }
   | { type: 'setBoardSize'; size: BoardSize }
+  | { type: 'selectEruditTiles' }
   | { type: 'previewMove'; placements: Placement[] };
 
 export type MovePreview =

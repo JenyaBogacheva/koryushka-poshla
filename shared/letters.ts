@@ -33,6 +33,6 @@ export function canSubstitute(letter: Letter): boolean {
 // letter's canonical points (what the server scores), falling back to the tile's
 // own points when it isn't a substitution. Blanks score 0 — handle that before
 // calling. Used for both pending previews and committed-cell display.
-export function substitutionPoints(playedAs: Letter, tile: { letter: Letter; points: number }): number {
-  return playedAs === tile.letter ? tile.points : (SUBSTITUTION_POINTS[playedAs] ?? tile.points);
+export function substitutionPoints(playedAs: Letter, tile: { letter: Letter; points: number; alternatePoints?: number }): number {
+  return playedAs === tile.letter ? tile.points : (tile.alternatePoints ?? SUBSTITUTION_POINTS[playedAs] ?? tile.points);
 }
