@@ -1,3 +1,4 @@
+import { canRevertPlacedMove } from '@shared/undo.js';
 import { useState } from 'react';
 import { useGameStore } from '../store.js';
 import { sendEndGame, sendRevertLastTurn } from '../ws.js';
@@ -13,11 +14,7 @@ export function ActionBar() {
   if (state === null || identity === null) return null;
   if (state.phase !== 'playing') return null;
 
-  const me = state.players[identity.slot]!;
-  // Only the player who placed the last word can revert — not after pass / redraw / blank-claim.
-  const lastEvent = state.events[state.events.length - 1];
-  const canRevertMove =
-    me.canRevert && lastEvent !== undefined && lastEvent.kind === 'move' && lastEvent.slot === identity.slot;
+  const canRevertMove = canRevertPlacedMove(state, identity.slot);
 
   function fire() {
     if (confirm === 'endGame') sendEndGame();
@@ -60,7 +57,7 @@ export function ActionBar() {
       <ConfirmModal
         open={confirm === 'revert'}
         title="Отменить последний ход?"
-        message="Состояние вернётся к моменту перед твоим действием."
+        message="Слово и очки за ход будут отменены. Очки за помощь сохранятся."
         confirmLabel="Отменить ход"
         onConfirm={fire}
         onCancel={() => setConfirm(null)}

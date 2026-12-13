@@ -1,3 +1,4 @@
+import { canRevertPlacedMove } from '@shared/undo.js';
 import { describe, it, expect } from 'vitest';
 import { Game } from '../server/game';
 import type { Placement, DrawForOrderRecord, Slot } from '@shared/types';
@@ -401,6 +402,31 @@ describe('Game.revertLastTurn after submitMove', () => {
       expect(reverted.board[7]![7]).toBeNull();
       expect(reverted.players[first]!.canRevert).toBe(false);
     }
+  });
+
+  it('keeps undo available after assists and preserves those points and events', () => {
+    const g = setup();
+    const before = g.snapshot();
+    const first = before.turnIndex;
+    const next = nextInTurnOrder(before.turnOrder, first);
+    const placements = before.players[first].rack.slice(0, 3).map((tile, i) => ({
+      tileId: tile.id, row: 7, col: 7 + i, playedAs: tile.isBlank ? 'А' : tile.letter,
+    }));
+    expect(g.submitMove(first, placements).ok).toBe(true);
+    expect(g.giveAssist(first).ok).toBe(true);
+    expect(g.giveAssist(next).ok).toBe(true);
+    const after = g.snapshot();
+
+    expect(canRevertPlacedMove(after, first)).toBe(true);
+    expect(canRevertPlacedMove(after, next)).toBe(false);
+    g.revertLastTurn(first);
+    const restored = g.snapshot();
+    expect(restored.board).toEqual(before.board);
+    expect(restored.players[first].rack).toEqual(before.players[first].rack);
+    expect(restored.players[first].score).toBe(before.players[first].score + 5);
+    expect(restored.players[next].score).toBe(before.players[next].score + 5);
+    expect(restored.events).toEqual([...before.events, ...after.events.slice(-2)]);
+    expect(canRevertPlacedMove(restored, first)).toBe(false);
   });
 
   it('rejects revert from a non-author', () => {
