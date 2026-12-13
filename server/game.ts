@@ -1,6 +1,6 @@
-import { tradesRemaining } from '@shared/trades.js';
 import type { GameState, GameSettings, Player, Slot, Tile, Placement, MoveRecord, WordFormed, Letter } from '@shared/types';
 import { DEFAULT_SETTINGS, MAX_TRADES_PER_TURN } from '@shared/types.js';
+import { tradesRemaining } from '@shared/trades.js';
 import { createBag, drawTiles, returnTiles, makeRng, bagFromTiles, type Bag } from './bag.js';
 import { addTilesToRack, removeTilesFromRack, redrawEligible, isAllVowels } from './rack.js';
 import { createEmptyBoard, applyPlacements, isEmpty, extractWordsFormed } from './board.js';

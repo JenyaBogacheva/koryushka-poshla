@@ -42,11 +42,11 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
 
   const target = opponents.find((p) => p.slot === targetSlot) ?? null;
   const wordOk = cyrillicLen(word) >= minWordLen;
-  const canOffer = remaining > 0 && targetSlot !== null && giveId !== null && takeId !== null && wordOk;
+  const canOffer = targetSlot !== null && giveId !== null && takeId !== null && wordOk;
   const myFish = fishForSlot(mySlot);
 
   function submit() {
-    if (!canOffer || targetSlot === null || giveId === null || takeId === null) return;
+    if (remaining === 0 || !canOffer || targetSlot === null || giveId === null || takeId === null) return;
     sendOfferSwap(targetSlot, giveId, takeId, word.trim());
     onClose();
   }
@@ -123,7 +123,7 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
           </button>
           <button
             type="button"
-            disabled={!canOffer}
+            disabled={remaining === 0 || !canOffer}
             onClick={submit}
             className="font-heading rounded-full px-4 py-2 text-base font-semibold text-white shadow disabled:cursor-not-allowed disabled:opacity-40"
             style={{ background: myFish.accent }}
