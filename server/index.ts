@@ -224,7 +224,7 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
           return;
         case 'giveAssist': {
           if (game === null) { sendMsg(ws, { type: 'error', message: 'Game not started' }); return; }
-          const result = game.giveAssist(msg.toSlot);
+          const result = game.giveAssist(msg.toSlot, slot);
           if (!result.ok) { sendMsg(ws, { type: 'error', message: humanReadableReason(result.error) }); return; }
           try { saveActiveGame(dataDir, game.snapshot()); } catch (err) { console.error('[scrabble] saveActiveGame failed:', err); }
           broadcastState();

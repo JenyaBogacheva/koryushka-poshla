@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { GameRecap } from './GameRecap.js';
 import type { GameState } from '@shared/types';
 import { sendNewGame } from '../ws.js';
 import { fishForSlot } from '../fish.js';
@@ -5,13 +7,14 @@ import { fishForSlot } from '../fish.js';
 type Props = { state: GameState };
 
 export function FinishedScreen({ state }: Props) {
+  const [recapOpen, setRecapOpen] = useState(false);
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
   const winner = sorted[0]!;
   const winnerFish = fishForSlot(winner.slot);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
-        className="relative w-[30rem] max-w-[90vw] overflow-hidden rounded-2xl p-7 text-center"
+        className="relative max-h-[90dvh] w-[30rem] max-w-[90vw] overflow-y-auto rounded-2xl p-7 text-center"
         style={{
           background: 'var(--color-panel)',
           boxShadow: '0 20px 60px rgba(40,30,15,0.35), 0 0 0 1px rgba(60,50,35,0.08)',
@@ -75,7 +78,16 @@ export function FinishedScreen({ state }: Props) {
           })}
         </ol>
 
-        <div className="relative mt-6 flex justify-center gap-3">
+        {recapOpen && (
+          <div className="relative mt-4 rounded-2xl bg-ink/5 p-1">
+            <GameRecap events={state.events} players={state.players} startedAt={state.startedAt} />
+          </div>
+        )}
+        <div className="relative mt-6 flex flex-wrap justify-center gap-3">
+          <button type="button" aria-expanded={recapOpen} className="rounded-full bg-ink/10 px-5 py-2.5 text-sm hover:bg-ink/20"
+            onClick={() => setRecapOpen((open) => !open)}>
+            {recapOpen ? 'Скрыть улов' : 'Улов партии'}
+          </button>
           <button
             type="button"
             className="font-heading rounded-full px-5 py-2.5 text-base font-semibold text-white shadow"

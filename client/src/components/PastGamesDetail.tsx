@@ -6,6 +6,7 @@ import { MoveLog } from './MoveLog.js';
 import { BadgeStrip } from './BadgeStrip.js';
 import { perMoveBadges, endGameBadges } from '@shared/badges.js';
 import { fishForSlot } from '../fish.js';
+import { GameRecap } from './GameRecap.js';
 import { BackLink } from './BackLink.js';
 
 export function PastGamesDetail({ id }: { id: string }) {
@@ -120,7 +121,7 @@ export function PastGamesDetail({ id }: { id: string }) {
         </header>
         <Board board={archive.finalBoard} readOnly />
       </div>
-      <aside className="flex h-full min-h-0 min-w-0 flex-col gap-3">
+      <aside className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-y-auto">
         <ul
           className="space-y-2 rounded-2xl p-4"
           style={{
@@ -159,6 +160,7 @@ export function PastGamesDetail({ id }: { id: string }) {
             );
           })}
         </ul>
+        <GameRecap key={archive.id} events={archive.events} players={archive.players} startedAt={archive.startedAt} />
         <MoveLog state={fakeState} />
       </aside>
     </main>
