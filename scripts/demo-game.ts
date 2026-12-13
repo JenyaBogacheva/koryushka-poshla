@@ -1,6 +1,5 @@
-import type { GameState, Placement, Slot } from '@shared/types';
-import { buildScriptedGame, runScriptedGame } from '../server/scripted-game.js';
-import { SIZE } from '../server/board.js';
+import type { GameState, Slot } from '@shared/types';
+import { buildScriptedGame, scriptedPlacements } from '../server/scripted-game.js';
 import { perMoveBadges, endGameBadges } from '../shared/badges.js';
 
 let lastTurn = -1;
@@ -21,134 +20,33 @@ function printSnapshot(state: GameState): void {
   }
 }
 
-function findEmptyAdjacent(board: GameState['board']): { row: number; col: number } | null {
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (board[r]![c] !== null) continue;
-      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-        const nr = r + dr, nc = c + dc;
-        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr]![nc] !== null) {
-          return { row: r, col: c };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-function pickPlayedAs(tile: { isBlank: boolean; letter: string }): string {
-  if (tile.isBlank) return 'А';
-  return tile.letter;
-}
-
-async function main(): Promise<void> {
+function main(): void {
   const g = buildScriptedGame();
+  printSnapshot(g.snapshot());
 
-  // Run 2 initial turns normally
-  let s = g.snapshot();
-  printSnapshot(s);
-
-  for (let turn = 0; turn < 2; turn++) {
-    s = g.snapshot();
-    const slot = s.turnIndex as Slot;
-    const tile = s.players[slot]!.rack[0];
-
-    if (!tile) {
-      g.passTurn(slot);
-    } else {
-      let placement: Placement;
-      if (turn === 0) {
-        placement = { tileId: tile.id, row: 7, col: 7, playedAs: pickPlayedAs(tile) };
-      } else {
-        const spot = findEmptyAdjacent(s.board);
-        if (!spot) {
-          g.passTurn(slot);
-          printSnapshot(g.snapshot());
-          continue;
-        }
-        placement = { tileId: tile.id, row: spot.row, col: spot.col, playedAs: pickPlayedAs(tile) };
-      }
-      const result = g.submitMove(slot, [placement]);
-      if (!result.ok) g.passTurn(slot);
-    }
-
+  for (let turn = 0; turn < 9; turn++) {
+    const state = g.snapshot();
+    const slot = state.turnIndex;
+    const placements = scriptedPlacements(state);
+    const result = g.submitMove(slot, placements);
+    if (!result.ok) throw new Error(`Demo move ${turn + 1} failed: ${result.error.kind}`);
     printSnapshot(g.snapshot());
-  }
 
-  // Turn 3: demonstrate assisted move + revert
-  s = g.snapshot();
-  const assistorSlot = s.turnIndex as Slot;
-  const assistorTile = s.players[assistorSlot]!.rack[0];
+    if (turn === 2) {
+      const helper: Slot = slot === 0 ? 1 : 0;
+      console.log(`[ASSIST] ${state.players[slot].name} credits ${state.players[helper].name}`);
+      const assist = g.giveAssist(helper);
+      if (!assist.ok) throw new Error(`Demo assist failed: ${assist.error.kind}`);
 
-  if (assistorTile) {
-    const spot = findEmptyAdjacent(s.board);
-    if (spot) {
-      const placement: Placement = {
-        tileId: assistorTile.id,
-        row: spot.row,
-        col: spot.col,
-        playedAs: pickPlayedAs(assistorTile),
-      };
-
-      // Submit move, then award +5 to a helper (slot 0 helps if assistor is not 0, otherwise 1)
-      const helperSlot: Slot = assistorSlot === 0 ? 1 : 0;
-      console.log(`\n[ASSIST] ${s.players[assistorSlot]!.name} submits, then credits ${s.players[helperSlot]!.name}`);
-      const result = g.submitMove(assistorSlot, [placement]);
-      if (!result.ok) {
-        console.log(`Assist move failed: ${result.error.kind}`);
-        g.passTurn(assistorSlot);
-      } else {
-        const attr = g.giveAssist(helperSlot);
-        if (!attr.ok) console.log(`Assist failed: ${attr.error.kind}`);
-      }
-
+      console.log(`[REVERT] ${state.players[slot].name} reverts the move`);
+      g.revertLastTurn(slot);
       printSnapshot(g.snapshot());
 
-      // Immediately revert to test revert
-      console.log(`[REVERT] ${s.players[assistorSlot]!.name} reverts the assisted move`);
-      g.revertLastTurn(assistorSlot);
-      printSnapshot(g.snapshot());
-
-      // Re-submit without assist
-      console.log(`[RE-SUBMIT] ${s.players[assistorSlot]!.name} re-submits without assist`);
-      const resubmit = g.submitMove(assistorSlot, [placement]);
-      if (!resubmit.ok) g.passTurn(assistorSlot);
-      printSnapshot(g.snapshot());
-    } else {
-      g.passTurn(assistorSlot);
+      console.log(`[RE-SUBMIT] ${state.players[slot].name} re-submits`);
+      const replay = g.submitMove(slot, placements);
+      if (!replay.ok) throw new Error(`Demo replay failed: ${replay.error.kind}`);
       printSnapshot(g.snapshot());
     }
-  } else {
-    g.passTurn(assistorSlot);
-    printSnapshot(g.snapshot());
-  }
-
-  // Continue with remaining turns (we've already done 3, NUM_TURNS is 9)
-  for (let turn = 3; turn < 9; turn++) {
-    s = g.snapshot();
-    const slot = s.turnIndex as Slot;
-    const tile = s.players[slot]!.rack[0];
-
-    if (!tile) {
-      g.passTurn(slot);
-    } else {
-      const spot = findEmptyAdjacent(s.board);
-      if (!spot) {
-        g.passTurn(slot);
-        printSnapshot(g.snapshot());
-        continue;
-      }
-      const placement: Placement = {
-        tileId: tile.id,
-        row: spot.row,
-        col: spot.col,
-        playedAs: pickPlayedAs(tile),
-      };
-      const result = g.submitMove(slot, [placement]);
-      if (!result.ok) g.passTurn(slot);
-    }
-
-    printSnapshot(g.snapshot());
   }
 
   g.endGame(0);

@@ -1,6 +1,5 @@
 import { Game } from './game.js';
-import type { GameState, Placement, Slot, Tile } from '@shared/types';
-import { SIZE } from './board.js';
+import type { GameState, Placement } from '@shared/types';
 
 export type ScriptedRunOptions = {
   /** Delay between moves in milliseconds. 0 in tests/demo, ~2000 in the live server so a human can watch. */
@@ -11,24 +10,19 @@ export type ScriptedRunOptions = {
 
 const NUM_TURNS = 9;
 
-function pickPlayedAs(t: Tile): string {
-  if (t.isBlank) return 'А';
-  return t.letter;
-}
-
-function findEmptyAdjacent(board: GameState['board']): { row: number; col: number } | null {
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if (board[r]![c] !== null) continue;
-      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-        const nr = r + dr, nc = c + dc;
-        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr]![nc] !== null) {
-          return { row: r, col: c };
-        }
-      }
-    }
-  }
-  return null;
+export function scriptedPlacements(state: GameState): Placement[] {
+  const center = Math.floor(state.board.length / 2);
+  const row = state.board[center]!;
+  const first = row.findIndex((cell) => cell !== null);
+  const rack = state.players[state.turnIndex].rack;
+  const placements = (count: number, start: number) => rack.slice(0, count).map((tile, i) => ({
+    tileId: tile.id, playedAs: tile.isBlank ? 'А' : tile.letter, row: center, col: start + i,
+  }));
+  if (first === -1) return placements(state.settings.minWordLen, center);
+  const nextRight = row.findIndex((cell, col) => col > first && cell === null);
+  if (nextRight !== -1) return placements(1, nextRight);
+  if (first > 0) return placements(1, first - 1);
+  return [];
 }
 
 function sleep(ms: number): Promise<void> {
@@ -58,30 +52,9 @@ export async function runScriptedGame(g: Game, opts: ScriptedRunOptions): Promis
   await sleep(opts.delayMs);
 
   for (let turn = 0; turn < NUM_TURNS; turn++) {
-    const s = g.snapshot();
-    const slot = s.turnIndex as Slot;
-    const player = s.players[slot]!;
-    const tile = player.rack[0];
-
-    if (!tile) {
-      g.passTurn(slot);
-    } else {
-      let placement: Placement;
-      if (turn === 0) {
-        placement = { tileId: tile.id, row: 7, col: 7, playedAs: pickPlayedAs(tile) };
-      } else {
-        const spot = findEmptyAdjacent(s.board);
-        if (!spot) {
-          g.passTurn(slot);
-          opts.onSnapshot(g.snapshot());
-          await sleep(opts.delayMs);
-          continue;
-        }
-        placement = { tileId: tile.id, row: spot.row, col: spot.col, playedAs: pickPlayedAs(tile) };
-      }
-      const result = g.submitMove(slot, [placement]);
-      if (!result.ok) g.passTurn(slot);
-    }
+    const state = g.snapshot();
+    const result = g.submitMove(state.turnIndex, scriptedPlacements(state));
+    if (!result.ok) g.passTurn(state.turnIndex);
 
     opts.onSnapshot(g.snapshot());
     await sleep(opts.delayMs);
