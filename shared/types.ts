@@ -84,14 +84,14 @@ export type EndGameRecord = {
 };
 
 export type SwapOffer = {
-  fromSlot: Slot;        // initiator (−5 on accept)
-  toSlot: Slot;          // chosen giver (+5 on accept)
-  giveTileId: string;    // initiator's tile → moves to target on accept
-  takeTileId: string;    // target's tile → moves to initiator on accept
-  word: string;          // declared cool word (≥ 7 Cyrillic letters)
-  phrase: string;        // celebratory line chosen server-side
+  fromSlot: Slot;
+  toSlot: Slot;
+  takeTileId: string;
   createdAt: number;
-};
+} & (
+  | { purchase?: false; giveTileId: string; word: string; phrase: string }
+  | { purchase: true }
+);
 
 export type SwapRecord = {
   kind: 'swap';
@@ -100,6 +100,14 @@ export type SwapRecord = {
   word: string;
   gaveLetter: Letter;    // letter the initiator gave away ('' for a blank)
   tookLetter: Letter;    // letter the initiator received ('' for a blank)
+  timestamp: number;
+};
+
+export type TilePurchaseRecord = {
+  kind: 'tilePurchase';
+  fromSlot: Slot;
+  toSlot: Slot;
+  tookLetter: Letter;
   timestamp: number;
 };
 
@@ -126,7 +134,8 @@ export type GameEvent =
   | ClaimBlankRecord
   | EndGameRecord
   | DrawForOrderRecord
-  | SwapRecord;
+  | SwapRecord
+  | TilePurchaseRecord;
 
 export type GameEventKind = GameEvent['kind'];
 
@@ -149,9 +158,14 @@ export type GamePhase = 'waiting' | 'drawing' | 'playing' | 'finished';
 export type GameSettings = {
   swapMinWordLen: number; // cool-word swap: declared word must be ≥ this many Cyrillic letters
   minWordLen: number;     // every word a move forms must be ≥ this many letters
+  maxPurchasesPerTurn: number; // maximum accepted tile purchases on each turn
+  maxTradesPerTurn: number; // maximum accepted one-tile trades on each turn
 };
 
-export const DEFAULT_SETTINGS: GameSettings = { swapMinWordLen: 7, minWordLen: 2 };
+export const MAX_TRADES_PER_TURN = 7;
+export const MAX_PURCHASES_PER_TURN = 2;
+export const RACK_SIZE = 7;
+export const DEFAULT_SETTINGS: GameSettings = { swapMinWordLen: 6, minWordLen: 3, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 };
 
 export type HelpSuggestion = { slot: Slot; word: string };
 
@@ -221,10 +235,11 @@ export type ClientMessage =
   | { type: 'redraw' }
   | { type: 'swapAll' }
   | { type: 'offerSwap'; toSlot: Slot; giveTileId: string; takeTileId: string; word: string }
+  | { type: 'offerPurchase'; toSlot: Slot; takeTileId: string }
   | { type: 'respondSwap'; accept: boolean }
   | { type: 'cancelSwap' }
   | { type: 'toggleRackVisible'; visible: boolean }
-  | { type: 'updateSettings'; settings: GameSettings }
+  | { type: 'updateSettings'; settings: Partial<GameSettings> }
   | { type: 'endGame' }
   | { type: 'revertLastTurn' }
   | { type: 'newGame' }

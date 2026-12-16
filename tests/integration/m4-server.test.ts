@@ -231,16 +231,17 @@ describe('M4a server: lobby → join → state', () => {
 
       const first = playing.state.turnIndex;
       const rack = playing.state.players[first]!.rack;
-      const real = rack.filter((t) => !t.isBlank).slice(0, 2);
+      const real = rack.filter((t) => !t.isBlank).slice(0, 3);
       send(bs[first]!, {
         type: 'submitMove',
         placements: [
           { tileId: real[0]!.id, row: 7, col: 7, playedAs: real[0]!.letter },
           { tileId: real[1]!.id, row: 7, col: 8, playedAs: real[1]!.letter },
+          { tileId: real[2]!.id, row: 7, col: 9, playedAs: real[2]!.letter },
         ],
       });
       const accepted = await waitFor(bs[first]!, isType('moveAccepted'));
-      expect(accepted.moveRecord.placements.length).toBe(2);
+      expect(accepted.moveRecord.placements.length).toBe(3);
 
       b0.ws.close(); b1.ws.close(); b2.ws.close();
     } finally {

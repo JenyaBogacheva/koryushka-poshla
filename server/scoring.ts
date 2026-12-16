@@ -1,6 +1,7 @@
 import type { Board, Placement, WordFormed } from '@shared/types';
 import { PREMIUMS } from '@shared/premiums.js';
 import { loadTileDistribution } from './data/index.js';
+import { RACK_SIZE } from '@shared/types.js';
 
 const POINTS_BY_LETTER: Map<string, number> = (() => {
   const m = new Map<string, number>();
@@ -59,7 +60,7 @@ export function scoreMove(
     total += wordScore;
   }
 
-  const bingoBonus = newPlacements.length === 7;
+  const bingoBonus = newPlacements.length >= RACK_SIZE;
   if (bingoBonus) total += 10;
 
   const centerNowUsed = newPlacements.some((p) => p.row === 7 && p.col === 7);

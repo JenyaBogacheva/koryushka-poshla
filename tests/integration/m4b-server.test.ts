@@ -286,6 +286,33 @@ describe('integration — cool-word swap', () => {
     await server.close();
   });
 
+  it('accepts a purchase, replaces the seller’s tile and enforces the separate limit', async () => {
+    const { server, url } = await freshServer();
+    try {
+      const bs = [await buffered(url), await buffered(url), await buffered(url)] as const;
+      join(bs[0], 0, 'A'); join(bs[1], 1, 'B'); join(bs[2], 2, 'C');
+      await driveDraws(bs);
+      const { state } = await waitFor(bs[0], isStatePlaying());
+      const from = state.turnIndex;
+      const to = state.turnOrder[1];
+      const takeTileId = state.players[to].rack[0]!.id;
+      send(bs[from], { type: 'offerPurchase', toSlot: to, takeTileId });
+      await waitFor(bs[to], (m): m is Extract<ServerMessage, { type: 'state' }> =>
+        m.type === 'state' && m.state.pendingSwap?.purchase === true);
+      send(bs[to], { type: 'respondSwap', accept: true });
+      const { state: bought } = await waitFor(bs[from], (m): m is Extract<ServerMessage, { type: 'state' }> =>
+        m.type === 'state' && m.state.events.at(-1)?.kind === 'tilePurchase');
+      expect(bought.turnIndex).toBe(from);
+      expect(bought.players[from].rack).toHaveLength(8);
+      expect(bought.players[from].score).toBe(-10);
+      expect(bought.players[to].rack).toHaveLength(7);
+      expect(bought.players[to].rack).toContainEqual(state.bag.at(-1));
+      expect(bought.players[to].score).toBe(5);
+      send(bs[from], { type: 'offerPurchase', toSlot: to, takeTileId: bought.players[to].rack[0]!.id });
+      expect((await waitFor(bs[from], isError)).message).toMatch(/Лимит/);
+    } finally { await server.close(); }
+  });
+
   it('offer then cancel lets the same player offer again', async () => {
     const { server, url } = await freshServer();
     const bs = [await buffered(url), await buffered(url), await buffered(url)] as const;
@@ -371,11 +398,11 @@ describe('M4b server: settings', () => {
       send(a, { type: 'updateSettings', settings: { swapMinWordLen: 5, minWordLen: 3 } });
       // The change reaches the other clients too.
       const seen = await waitFor(b, hasSettings(5, 3));
-      expect(seen.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3 });
+      expect(seen.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
 
       await driveDraws(bs);
       const playing = await waitFor(a, isStateWithPhase('playing'));
-      expect(playing.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3 });
+      expect(playing.state.settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
 
       // Locked now — the engine rejects further edits.
       send(a, { type: 'updateSettings', settings: { swapMinWordLen: 8, minWordLen: 2 } });

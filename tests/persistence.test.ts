@@ -35,7 +35,7 @@ const sampleState = (): GameState => ({
   drawState: null,
   pendingSwap: null,
   help: { revealed: false, suggestions: [] },
-  settings: { swapMinWordLen: 7, minWordLen: 2 },
+  settings: { swapMinWordLen: 7, minWordLen: 2, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 },
 });
 
 describe('persistence', () => {
@@ -144,7 +144,7 @@ describe('persistence', () => {
       word: 'КОРЮШКА', phrase: 'Какое крутое слово!', createdAt: 1_700_000_000_000,
     };
     saveActiveGame(dataDir, s);
-    expect(loadActiveGame(dataDir)?.pendingSwap?.word).toBe('КОРЮШКА');
+    expect(loadActiveGame(dataDir)?.pendingSwap).toMatchObject({ word: 'КОРЮШКА' });
   });
 
   it('listGameSummaries returns just the summary slice from a flat GameArchive on disk', () => {
