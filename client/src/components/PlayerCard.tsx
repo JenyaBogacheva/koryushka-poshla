@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import type { BadgeKind, Player, Slot } from '@shared/types';
+import { unstagedTiles } from '../draftRack.js';
 import { Rack } from './Rack.js';
 import { BadgeStrip } from './BadgeStrip.js';
 import { FishBadge } from './FishBadge.js';
@@ -50,7 +51,9 @@ export function PlayerCard({ player, isCurrentTurn }: Props) {
   })();
 
   const isMine = identity?.slot === player.slot;
-  const showButtons = isMine && isCurrentTurn && pending.length > 0;
+  const myTurn = isMine && isCurrentTurn;
+  const showButtons = myTurn && pending.length > 0;
+  const tradeRack = myTurn ? unstagedTiles(player.rack, pending) : [];
   const fish = fishForSlot(player.slot);
 
   const helpRevealed = help?.revealed ?? false;
@@ -267,10 +270,15 @@ export function PlayerCard({ player, isCurrentTurn }: Props) {
               Поменять буквы{player.redrawEligible ? ' · бесплатно' : ''}
             </button>
           )}
+        </div>
+      )}
+      {myTurn && (
+        <div className="relative mt-3">
           <button
             type="button"
+            disabled={tradeRack.length === 0}
             onClick={() => setSwapOpen(true)}
-            className="rounded-full bg-ink/10 px-4 py-2 text-sm hover:bg-ink/20"
+            className="rounded-full bg-ink/10 px-4 py-2 text-sm hover:bg-ink/20 disabled:opacity-40"
           >
             Обмен буквой
           </button>
@@ -302,10 +310,10 @@ export function PlayerCard({ player, isCurrentTurn }: Props) {
         }}
         onCancel={() => setSwapAllOpen(false)}
       />
-      {swapOpen && (
+      {myTurn && swapOpen && (
         <SwapDialog
           mySlot={player.slot}
-          myRack={player.rack}
+          myRack={tradeRack}
           opponents={(allPlayers as Player[]).filter((p) => p.slot !== player.slot)}
           minWordLen={swapMinWordLen}
           onClose={() => setSwapOpen(false)}

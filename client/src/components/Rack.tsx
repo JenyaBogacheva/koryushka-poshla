@@ -1,4 +1,5 @@
 import type { Slot, Tile as TileT } from '@shared/types';
+import { unstagedTiles } from '../draftRack.js';
 import { Tile } from './Tile.js';
 import { useGameStore } from '../store.js';
 
@@ -22,8 +23,7 @@ export function Rack({ slot, tiles }: Props) {
   // Hide tiles currently staged on the board — my own pending placements on my
   // rack, or another player's live draft on theirs — so each rack shows what's
   // actually left in that player's hand.
-  const stagedIds = new Set((isMine ? pending : draftForSlot).map((p) => p.tileId));
-  const visible = tiles.filter((t) => !stagedIds.has(t.id));
+  const visible = unstagedTiles(tiles, isMine ? pending : draftForSlot);
   const slots: (TileT | null)[] = Array.from({ length: RACK_SIZE }, (_, i) => visible[i] ?? null);
 
   return (

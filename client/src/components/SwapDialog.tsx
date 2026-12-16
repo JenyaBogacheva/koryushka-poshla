@@ -39,7 +39,8 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
 
   const target = opponents.find((p) => p.slot === targetSlot) ?? null;
   const wordOk = cyrillicLen(word) >= minWordLen;
-  const canOffer = targetSlot !== null && giveId !== null && takeId !== null && wordOk;
+  const canOffer = target?.rackVisible === true && myRack.some((tile) => tile.id === giveId)
+    && target.rack.some((tile) => tile.id === takeId) && wordOk;
   const myFish = fishForSlot(mySlot);
 
   function submit() {

@@ -55,7 +55,7 @@ export function SwapBanner({ state, mySlot }: Props) {
                 className="font-heading rounded-full px-4 py-2 text-base font-semibold text-white shadow"
                 style={{ background: fromFish.accent }}
               >
-                Согласн{isFemName(nameOf(offer.toSlot)) ? 'а' : 'ен'} (+5)
+                {isFemName(nameOf(offer.toSlot)) ? 'Согласна' : 'Согласен'} (+5)
               </button>
               <button
                 type="button"
