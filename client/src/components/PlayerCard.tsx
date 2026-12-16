@@ -236,7 +236,7 @@ export function PlayerCard({ player, isCurrentTurn }: Props) {
             )}
           </button>
           {movePreview?.ok === true && movePreview.bingoBonus && (
-            <span className="rounded bg-prem-tl/40 px-1.5 py-0.5 text-sm">+10 бинго</span>
+            <span className="rounded bg-prem-tl/40 px-1.5 py-0.5 text-sm">из них 10 за бинго</span>
           )}
           {movePreview?.ok === false && (
             <span
