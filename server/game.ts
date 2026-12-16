@@ -576,10 +576,14 @@ export class Game {
     if (this.lastSnapshot === null) throw new Error('Nothing to revert');
     if (this.lastSnapshot.bySlot !== slot) throw new Error('Only the action author can revert');
 
-    // Silent revert: roll game state back to the pre-action snapshot,
-    // leaving no trace in the event log (so per-move badges, scores,
-    // assists, etc. all return to the pre-action state cleanly).
-    this.state = this.lastSnapshot.state;
+    // Assists are independent of the placement being undone.
+    const restored = this.lastSnapshot.state;
+    for (const event of this.state.events.slice(restored.events.length)) {
+      if (event.kind !== 'assist') continue;
+      restored.players[event.helperSlot].score += event.points;
+      restored.events.push(event);
+    }
+    this.state = restored;
     // Keep the existing seeded rng closure; rewind the bag's tile array to the restored state.
     this.bag.tiles = [...this.state.bag];
     this.state.bag = this.bag.tiles;
