@@ -1,4 +1,5 @@
-import { MAX_TRADES_PER_TURN } from '@shared/types.js';
+import { PURCHASE_COST, SWAP_COST } from '@shared/trades.js';
+import { MAX_PURCHASES_PER_TURN, MAX_TRADES_PER_TURN } from '@shared/types.js';
 import type { GameState, GameSettings, Slot } from '@shared/types';
 import { sendDrawTile, sendUpdateSettings } from '../ws.js';
 import { fishForSlot } from '../fish.js';
@@ -24,7 +25,7 @@ export function DrawForOrderScreen({ state, mySlot }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
       <div
-        className="relative w-[34rem] max-w-[90vw] overflow-hidden rounded-2xl p-7 text-center"
+        className="relative max-h-[95dvh] w-[34rem] max-w-[90vw] overflow-y-auto rounded-2xl p-7 text-center"
         style={{
           background: 'var(--color-panel)',
           boxShadow: '0 20px 60px rgba(40,30,15,0.35), 0 0 0 1px rgba(60,50,35,0.08)',
@@ -86,12 +87,21 @@ function SettingsSection({ settings, accent }: { settings: GameSettings; accent:
       />
       <SettingRow
         label="Обменов за ход"
-        hint="5 очков за каждую полученную плитку"
+        hint={`${SWAP_COST} очков за обмен плитки`}
         value={settings.maxTradesPerTurn}
-        min={1}
+        min={0}
         max={MAX_TRADES_PER_TURN}
         accent={accent}
         onChange={(v) => update({ maxTradesPerTurn: v })}
+      />
+      <SettingRow
+        label="Покупок за ход"
+        hint={`${PURCHASE_COST} очков за дополнительную плитку`}
+        value={settings.maxPurchasesPerTurn}
+        min={0}
+        max={MAX_PURCHASES_PER_TURN}
+        accent={accent}
+        onChange={(v) => update({ maxPurchasesPerTurn: v })}
       />
       <p className="mt-2 text-center text-xs italic text-ink-soft">
         Можно менять только сейчас, до начала игры.

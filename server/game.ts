@@ -8,6 +8,8 @@ import { validateMove, type MoveError } from './moves.js';
 import { scoreMove } from './scoring.js';
 import { checkWords } from './dictionary.js';
 import { compareLetterOrder, countCyrillicLetters } from './letters.js';
+import { MAX_PURCHASES_PER_TURN, RACK_SIZE, type SwapOffer } from '@shared/types.js';
+import { purchasesRemaining, PURCHASE_COST, SWAP_COST, TILE_OWNER_REWARD } from '@shared/trades.js';
 
 export type GameOpts = { seed: number };
 
@@ -44,7 +46,8 @@ function sanitizeSettings(s: GameSettings): GameSettings {
   return {
     swapMinWordLen: clampInt(s.swapMinWordLen, SETTING_MIN, SETTING_MAX),
     minWordLen: clampInt(s.minWordLen, SETTING_MIN, SETTING_MAX),
-    maxTradesPerTurn: clampInt(s.maxTradesPerTurn, 1, MAX_TRADES_PER_TURN),
+    maxTradesPerTurn: clampInt(s.maxTradesPerTurn, 0, MAX_TRADES_PER_TURN),
+    maxPurchasesPerTurn: clampInt(s.maxPurchasesPerTurn, 0, MAX_PURCHASES_PER_TURN),
   };
 }
 
@@ -106,6 +109,7 @@ export class Game {
       swapMinWordLen: savedSettings?.swapMinWordLen ?? 7,
       minWordLen: savedSettings?.minWordLen ?? 2,
       maxTradesPerTurn: savedSettings?.maxTradesPerTurn ?? DEFAULT_SETTINGS.maxTradesPerTurn,
+      maxPurchasesPerTurn: savedSettings?.maxPurchasesPerTurn ?? DEFAULT_SETTINGS.maxPurchasesPerTurn,
     };
     const bag = bagFromTiles(cloned.bag, makeRng(Date.now()));
     cloned.bag = bag.tiles;
@@ -212,7 +216,7 @@ export class Game {
 
   private finalizeDraw(order: [Slot, Slot, Slot]): void {
     for (const p of this.state.players) {
-      const drawn = drawTiles(this.bag, 7);
+      const drawn = drawTiles(this.bag, RACK_SIZE);
       addTilesToRack(p.rack, drawn);
     }
     this.state.events.push({
@@ -290,8 +294,8 @@ export class Game {
     player.score += score.totalScore;
     if (score.centerNowUsed) this.state.centerBonusUsed = true;
 
-    // Refill rack from bag.
-    const drawn = drawTiles(this.bag, placements.length);
+    // Refill to the standard rack size so purchased tiles do not raise the refill target.
+    const drawn = drawTiles(this.bag, Math.max(0, RACK_SIZE - player.rack.length));
     addTilesToRack(player.rack, drawn);
     this.state.bag = this.bag.tiles;
 
@@ -351,74 +355,92 @@ export class Game {
     return { ok: true };
   }
 
-  /**
-   * Offer to trade one of your tiles for one of another player's, on your turn.
-   * Honor-system "cool word" gate: the declared word must meet the configured minimum,
-   * but is never verified. Stores a pending offer; the target responds via respondSwap.
-   */
   offerSwap(fromSlot: Slot, toSlot: Slot, giveTileId: string, takeTileId: string, word: string): void {
-    this.assertTurn(fromSlot);
+    this.validateTileOffer(fromSlot, toSlot, takeTileId);
     if (tradesRemaining(this.state) === 0) throw new Error('Лимит обменов на этот ход исчерпан');
-    if (this.state.pendingSwap !== null) throw new Error('Обмен уже предложен');
-    if (toSlot === fromSlot || (toSlot !== 0 && toSlot !== 1 && toSlot !== 2)) {
-      throw new Error('Неверный игрок для обмена');
-    }
-    const target = this.state.players[toSlot]!;
-    if (!target.rackVisible) throw new Error('Стойка игрока скрыта');
-    const from = this.state.players[fromSlot]!;
+    const from = this.state.players[fromSlot];
     if (!from.rack.some((t) => t.id === giveTileId)) throw new Error('Вашей плитки нет на стойке');
-    if (!target.rack.some((t) => t.id === takeTileId)) throw new Error('Плитки игрока нет на стойке');
     const swapMin = this.state.settings.swapMinWordLen;
     if (countCyrillicLetters(word) < swapMin) {
       throw new Error(`Слово должно быть не короче ${swapMin} букв`);
     }
-    // Offering is an action by this player: per the revert rule it closes any other
-    // player's open undo window, so a later accept can't be wiped by their revert.
-    // (Only clears a window owned by a different slot; the offerer keeps their own.)
-    this.maybeClearRevertOnActionBy(fromSlot);
-    // Deterministic phrase choice (engine must not call Math.random); rotates per event.
     const phrase = SWAP_PHRASES[this.state.events.length % SWAP_PHRASES.length]!;
-    this.state.pendingSwap = { fromSlot, toSlot, giveTileId, takeTileId, word, phrase, createdAt: Date.now() };
+    this.queueTileOffer({ fromSlot, toSlot, giveTileId, takeTileId, word, phrase, createdAt: Date.now() });
   }
 
-  /**
-   * Target accepts or declines the pending swap. On accept the two tiles change
-   * racks, the offerer pays −5 and the giver earns +5, and a SwapRecord is logged.
-   * Like the +5 helping hand, this does not touch single-step undo.
-   */
+  offerPurchase(fromSlot: Slot, toSlot: Slot, takeTileId: string): void {
+    this.validateTileOffer(fromSlot, toSlot, takeTileId);
+    if (this.bag.tiles.length === 0) throw new Error('В мешке нет плитки на замену');
+    if (purchasesRemaining(this.state) === 0) throw new Error('Лимит покупок или размер стойки исчерпан');
+    this.queueTileOffer({ fromSlot, toSlot, takeTileId, purchase: true, createdAt: Date.now() });
+  }
+
+  private validateTileOffer(fromSlot: Slot, toSlot: Slot, takeTileId: string): void {
+    this.assertTurn(fromSlot);
+    if (this.state.pendingSwap !== null) throw new Error('Другое предложение уже ожидает ответа');
+    if (toSlot === fromSlot || (toSlot !== 0 && toSlot !== 1 && toSlot !== 2)) {
+      throw new Error('Неверный игрок для обмена');
+    }
+    const target = this.state.players[toSlot];
+    if (!target.rackVisible) throw new Error('Стойка игрока скрыта');
+    if (!target.rack.some((tile) => tile.id === takeTileId)) throw new Error('Плитки игрока нет на стойке');
+  }
+
+  private queueTileOffer(offer: SwapOffer): void {
+    // A prior player's undo would otherwise rewind racks after the offer is accepted.
+    this.maybeClearRevertOnActionBy(offer.fromSlot);
+    this.state.pendingSwap = offer;
+  }
+
   respondSwap(slot: Slot, accept: boolean): void {
     if (this.state.phase !== 'playing') throw new Error('Игра не в процессе');
     const offer = this.state.pendingSwap;
-    if (offer === null) throw new Error('Нет предложенного обмена');
+    if (offer === null) throw new Error('Нет предложения');
     if (slot !== offer.toSlot) throw new Error('Ответить может только адресат');
-    if (!accept) {
+    if (accept !== true) {
       this.state.pendingSwap = null;
       return;
     }
-    const from = this.state.players[offer.fromSlot]!;
-    const to = this.state.players[offer.toSlot]!;
-    const giveIdx = from.rack.findIndex((t) => t.id === offer.giveTileId);
-    const takeIdx = to.rack.findIndex((t) => t.id === offer.takeTileId);
-    if (giveIdx === -1 || takeIdx === -1) {
-      // A tile moved since the offer (e.g. claimBlank) — abort cleanly.
+
+    const from = this.state.players[offer.fromSlot];
+    const to = this.state.players[offer.toSlot];
+    const takeIdx = to.rack.findIndex((tile) => tile.id === offer.takeTileId);
+    if (takeIdx === -1) {
       this.state.pendingSwap = null;
-      throw new Error('Плитки изменились — обмен отменён');
+      throw new Error('Плитки изменились — предложение отменено');
     }
-    const giveTile = from.rack.splice(giveIdx, 1)[0]!;
-    const takeTile = to.rack.splice(takeIdx, 1)[0]!;
-    from.rack.push(takeTile);
-    to.rack.push(giveTile);
-    from.score -= 5;
-    to.score += 5;
-    this.state.events.push({
-      kind: 'swap',
-      fromSlot: offer.fromSlot,
-      toSlot: offer.toSlot,
-      word: offer.word,
-      gaveLetter: giveTile.isBlank ? '' : giveTile.letter,
-      tookLetter: takeTile.isBlank ? '' : takeTile.letter,
-      timestamp: Date.now(),
-    });
+
+    if (offer.purchase) {
+      if (this.bag.tiles.length === 0) throw new Error('В мешке нет плитки на замену');
+      if (purchasesRemaining(this.state) === 0) throw new Error('Лимит покупок или размер стойки исчерпан');
+      const replacement = drawTiles(this.bag, 1)[0]!;
+      const taken = to.rack.splice(takeIdx, 1, replacement)[0]!;
+      from.rack.push(taken);
+      from.score -= PURCHASE_COST;
+      this.state.events.push({
+        kind: 'tilePurchase', fromSlot: offer.fromSlot, toSlot: offer.toSlot,
+        tookLetter: taken.isBlank ? '' : taken.letter, timestamp: Date.now(),
+      });
+      // Undo of a prior rack action must not roll back a completed purchase.
+      this.lastSnapshot = null;
+    } else {
+      const giveIdx = from.rack.findIndex((tile) => tile.id === offer.giveTileId);
+      if (giveIdx === -1) {
+        this.state.pendingSwap = null;
+        throw new Error('Плитки изменились — обмен отменён');
+      }
+      const giveTile = from.rack.splice(giveIdx, 1)[0]!;
+      const takeTile = to.rack.splice(takeIdx, 1)[0]!;
+      from.rack.push(takeTile);
+      to.rack.push(giveTile);
+      from.score -= SWAP_COST;
+      this.state.events.push({
+        kind: 'swap', fromSlot: offer.fromSlot, toSlot: offer.toSlot, word: offer.word,
+        gaveLetter: giveTile.isBlank ? '' : giveTile.letter,
+        tookLetter: takeTile.isBlank ? '' : takeTile.letter, timestamp: Date.now(),
+      });
+    }
+    to.score += TILE_OWNER_REWARD;
     this.state.pendingSwap = null;
   }
 
@@ -521,7 +543,7 @@ export class Game {
     const allIds = player.rack.map((t) => t.id);
     const removed = removeTilesFromRack(player.rack, allIds);
     returnTiles(this.bag, removed);
-    const drawn = drawTiles(this.bag, 7);
+    const drawn = drawTiles(this.bag, Math.max(RACK_SIZE, tileCount));
     addTilesToRack(player.rack, drawn);
     this.state.bag = this.bag.tiles;
     // turn not advanced
@@ -585,10 +607,14 @@ export class Game {
     if (this.lastSnapshot === null) throw new Error('Nothing to revert');
     if (this.lastSnapshot.bySlot !== slot) throw new Error('Only the action author can revert');
 
-    // Silent revert: roll game state back to the pre-action snapshot,
-    // leaving no trace in the event log (so per-move badges, scores,
-    // assists, etc. all return to the pre-action state cleanly).
-    this.state = this.lastSnapshot.state;
+    // Assists are independent of the placement being undone.
+    const restored = this.lastSnapshot.state;
+    for (const event of this.state.events.slice(restored.events.length)) {
+      if (event.kind !== 'assist') continue;
+      restored.players[event.helperSlot].score += event.points;
+      restored.events.push(event);
+    }
+    this.state = restored;
     // Keep the existing seeded rng closure; rewind the bag's tile array to the restored state.
     this.bag.tiles = [...this.state.bag];
     this.state.bag = this.bag.tiles;

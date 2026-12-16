@@ -1,8 +1,8 @@
-import { tradesRemaining } from '@shared/trades.js';
+import { PURCHASE_COST, SWAP_COST, TILE_OWNER_REWARD, purchasesRemaining, tradesRemaining } from '@shared/trades.js';
 import { useGameStore } from '../store.js';
 import { useState } from 'react';
 import type { Player, Slot, Tile } from '@shared/types';
-import { sendOfferSwap } from '../ws.js';
+import { send, sendOfferSwap } from '../ws.js';
 import { fishForSlot } from '../fish.js';
 
 function cyrillicLen(word: string): number {
@@ -10,6 +10,7 @@ function cyrillicLen(word: string): number {
 }
 
 type Props = {
+  mode: 'swap' | 'purchase';
   mySlot: Slot;
   myRack: Tile[];
   opponents: Player[]; // the other two players (visible-rack ones are selectable)
@@ -32,8 +33,10 @@ function TileChip({ tile, selected, onClick }: { tile: Tile; selected: boolean; 
   );
 }
 
-export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: Props) {
-  const remaining = useGameStore((s) => s.state === null ? 0 : tradesRemaining(s.state));
+export function SwapDialog({ mode, mySlot, myRack, opponents, minWordLen, onClose }: Props) {
+  const isPurchase = mode === 'purchase';
+  const countRemaining = isPurchase ? purchasesRemaining : tradesRemaining;
+  const remaining = useGameStore((s) => s.state === null ? 0 : countRemaining(s.state));
   const selectable = opponents.filter((p) => p.rackVisible);
   const [targetSlot, setTargetSlot] = useState<Slot | null>(selectable[0]?.slot ?? null);
   const [giveId, setGiveId] = useState<string | null>(null);
@@ -42,12 +45,15 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
 
   const target = opponents.find((p) => p.slot === targetSlot) ?? null;
   const wordOk = cyrillicLen(word) >= minWordLen;
-  const canOffer = targetSlot !== null && giveId !== null && takeId !== null && wordOk;
+  const canOffer = remaining > 0 && target?.rackVisible === true
+    && target.rack.some((tile) => tile.id === takeId)
+    && (isPurchase || (myRack.some((tile) => tile.id === giveId) && wordOk));
   const myFish = fishForSlot(mySlot);
 
   function submit() {
-    if (remaining === 0 || !canOffer || targetSlot === null || giveId === null || takeId === null) return;
-    sendOfferSwap(targetSlot, giveId, takeId, word.trim());
+    if (!canOffer || targetSlot === null || takeId === null) return;
+    if (isPurchase) send({ type: 'offerPurchase', toSlot: targetSlot, takeTileId: takeId });
+    else if (giveId !== null) sendOfferSwap(targetSlot, giveId, takeId, word.trim());
     onClose();
   }
 
@@ -58,16 +64,19 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
         style={{ background: 'var(--color-panel)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-heading text-2xl font-bold" style={{ color: myFish.deep }}>Обмен буквой</h2>
+        <h2 className="font-heading text-2xl font-bold" style={{ color: myFish.deep }}>{isPurchase ? 'Купить букву' : 'Обмен буквой'}</h2>
 
-        <p className="mt-1 text-sm text-ink-soft">Ещё обменов: {remaining} · 5 очков за плитку</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {isPurchase ? `Ещё покупок: ${remaining} · −${PURCHASE_COST} тебе, +${TILE_OWNER_REWARD} и плитка из мешка продавцу`
+            : `Ещё обменов: ${remaining} · ${SWAP_COST} очков за плитку`}
+        </p>
 
         {selectable.length === 0 ? (
-          <p className="mt-3 text-ink-soft">Ни у кого не видно букв — обмен невозможен.</p>
+          <p className="mt-3 text-ink-soft">Ни у кого не видно букв.</p>
         ) : (
           <>
             <div className="mt-3">
-              <div className="text-sm text-ink-soft">С кем меняемся</div>
+              <div className="text-sm text-ink-soft">{isPurchase ? 'У кого покупаешь' : 'С кем меняемся'}</div>
               <div className="mt-1 flex gap-2">
                 {selectable.map((p) => (
                   <button
@@ -85,14 +94,16 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
               </div>
             </div>
 
-            <div className="mt-3">
-              <div className="text-sm text-ink-soft">Отдаёшь</div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {myRack.map((t) => (
-                  <TileChip key={t.id} tile={t} selected={giveId === t.id} onClick={() => setGiveId(t.id)} />
-                ))}
+            {!isPurchase && (
+              <div className="mt-3">
+                <div className="text-sm text-ink-soft">Отдаёшь</div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {myRack.map((t) => (
+                    <TileChip key={t.id} tile={t} selected={giveId === t.id} onClick={() => setGiveId(t.id)} />
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {target !== null && (
               <div className="mt-3">
@@ -105,15 +116,17 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
               </div>
             )}
 
-            <div className="mt-3">
-              <div className="text-sm text-ink-soft">Ради какого слова? (от {minWordLen} букв)</div>
-              <input
-                value={word}
-                onChange={(e) => setWord(e.target.value)}
-                placeholder="например, КОРЮШКА"
-                className="mt-1 w-full rounded-lg border border-ink/15 bg-white/70 px-3 py-2 text-lg"
-              />
-            </div>
+            {!isPurchase && (
+              <div className="mt-3">
+                <div className="text-sm text-ink-soft">Ради какого слова? (от {minWordLen} букв)</div>
+                <input
+                  value={word}
+                  onChange={(e) => setWord(e.target.value)}
+                  placeholder="например, КОРЮШКА"
+                  className="mt-1 w-full rounded-lg border border-ink/15 bg-white/70 px-3 py-2 text-lg"
+                />
+              </div>
+            )}
           </>
         )}
 
@@ -123,7 +136,7 @@ export function SwapDialog({ mySlot, myRack, opponents, minWordLen, onClose }: P
           </button>
           <button
             type="button"
-            disabled={remaining === 0 || !canOffer}
+            disabled={!canOffer}
             onClick={submit}
             className="font-heading rounded-full px-4 py-2 text-base font-semibold text-white shadow disabled:cursor-not-allowed disabled:opacity-40"
             style={{ background: myFish.accent }}

@@ -258,6 +258,9 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
         case 'offerSwap':
           handleEngineAction(ws, () => game!.offerSwap(slot, msg.toSlot, msg.giveTileId, msg.takeTileId, msg.word));
           return;
+        case 'offerPurchase':
+          handleEngineAction(ws, () => game!.offerPurchase(slot, msg.toSlot, msg.takeTileId));
+          return;
         case 'respondSwap':
           handleEngineAction(ws, () => game!.respondSwap(slot, msg.accept));
           return;

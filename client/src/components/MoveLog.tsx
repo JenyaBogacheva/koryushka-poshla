@@ -1,3 +1,4 @@
+import { PURCHASE_COST, TILE_OWNER_REWARD } from '@shared/trades.js';
 import { useEffect, useRef } from 'react';
 import type { DrawForOrderRecord, GameEvent, GameState, Slot } from '@shared/types';
 import { fishForSlot } from '../fish.js';
@@ -134,6 +135,17 @@ function renderEvent(e: GameEvent, nameOf: (s: number) => string): React.ReactNo
         </div>
       );
     }
+    case 'tilePurchase':
+      return (
+        <div className="flex items-start gap-2">
+          <FishStamp slot={e.fromSlot} />
+          <div>
+            <PlayerName slot={e.fromSlot} nameOf={nameOf} /> купил{isFemName(nameOf(e.fromSlot)) ? 'а' : ''}{' '}
+            {e.tookLetter || '★'} у <PlayerName slot={e.toSlot} nameOf={nameOf} />{' '}
+            <span className="tabular-nums font-bold">−{PURCHASE_COST}/+{TILE_OWNER_REWARD}</span>
+          </div>
+        </div>
+      );
     case 'endGame': {
       const cause =
         e.cause === 'playerEnded' ? `${nameOf(e.slot)} завершил${isFemName(nameOf(e.slot)) ? 'а' : ''}`

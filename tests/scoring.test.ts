@@ -133,6 +133,16 @@ describe('scoring', () => {
   // squares are covered, so these isolate the flat +5 long-word bonus cleanly.
   const blank = (id: string): Tile => tile(id, '', 0, true);
 
+  it.each([8, 9])('awards a single bingo bonus when %i tiles are played', (count) => {
+    const board = createEmptyBoard();
+    const tiles = Array.from({ length: count }, (_, i) => blank(String(i)));
+    const placements = tiles.map((t, i) => ({ tileId: t.id, row: 7, col: 4 + i, playedAs: 'А' }));
+    applyPlacements(board, placements, tiles);
+    const result = scoreMove(board, extractWordsFormed(board, placements), placements, { centerBonusUsed: false });
+    expect(result.bingoBonus).toBe(true);
+    expect(result.totalScore).toBe(15);
+  });
+
   it('long-word bonus: +5 for a 7-letter word (added flat, past premiums)', () => {
     const b = createEmptyBoard();
     // Pre-place one blank at (0,0), then extend to a 7-letter all-blank word.

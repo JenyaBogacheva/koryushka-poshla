@@ -1,3 +1,4 @@
+import { canRevertPlacedMove } from '@shared/undo.js';
 import { describe, it, expect } from 'vitest';
 import { Game } from '../server/game';
 import type { Placement, DrawForOrderRecord, Slot } from '@shared/types';
@@ -401,6 +402,31 @@ describe('Game.revertLastTurn after submitMove', () => {
       expect(reverted.board[7]![7]).toBeNull();
       expect(reverted.players[first]!.canRevert).toBe(false);
     }
+  });
+
+  it('keeps undo available after assists and preserves those points and events', () => {
+    const g = setup();
+    const before = g.snapshot();
+    const first = before.turnIndex;
+    const next = nextInTurnOrder(before.turnOrder, first);
+    const placements = before.players[first].rack.slice(0, 3).map((tile, i) => ({
+      tileId: tile.id, row: 7, col: 7 + i, playedAs: tile.isBlank ? 'А' : tile.letter,
+    }));
+    expect(g.submitMove(first, placements).ok).toBe(true);
+    expect(g.giveAssist(first).ok).toBe(true);
+    expect(g.giveAssist(next).ok).toBe(true);
+    const after = g.snapshot();
+
+    expect(canRevertPlacedMove(after, first)).toBe(true);
+    expect(canRevertPlacedMove(after, next)).toBe(false);
+    g.revertLastTurn(first);
+    const restored = g.snapshot();
+    expect(restored.board).toEqual(before.board);
+    expect(restored.players[first].rack).toEqual(before.players[first].rack);
+    expect(restored.players[first].score).toBe(before.players[first].score + 5);
+    expect(restored.players[next].score).toBe(before.players[next].score + 5);
+    expect(restored.events).toEqual([...before.events, ...after.events.slice(-2)]);
+    expect(canRevertPlacedMove(restored, first)).toBe(false);
   });
 
   it('rejects revert from a non-author', () => {
@@ -828,13 +854,7 @@ describe('Game — offerSwap', () => {
     const { g, from, to, giveTileId, takeTileId } = setup();
     g.offerSwap(from, to, giveTileId, takeTileId, WORD);
     const ps = g.snapshot().pendingSwap;
-    expect(ps).not.toBeNull();
-    expect(ps!.fromSlot).toBe(from);
-    expect(ps!.toSlot).toBe(to);
-    expect(ps!.giveTileId).toBe(giveTileId);
-    expect(ps!.takeTileId).toBe(takeTileId);
-    expect(ps!.word).toBe(WORD);
-    expect(ps!.phrase.length).toBeGreaterThan(0);
+    expect(ps).toMatchObject({ fromSlot: from, toSlot: to, giveTileId, takeTileId, word: WORD, phrase: expect.stringMatching(/.+/) });
   });
 
   it('rejects an offer when it is not the offerer\'s turn', () => {
@@ -1002,7 +1022,7 @@ describe('Game — fromState back-fill', () => {
     const to = nextInTurnOrder(st.turnOrder, from);
     g.offerSwap(from, to, st.players[from]!.rack[0]!.id, st.players[to]!.rack[0]!.id, 'КОРЮШКА');
     const restored = Game.fromState(g.snapshot());
-    expect(restored.snapshot().pendingSwap?.word).toBe('КОРЮШКА');
+    expect(restored.snapshot().pendingSwap).toMatchObject({ word: 'КОРЮШКА' });
   });
 });
 
@@ -1028,23 +1048,23 @@ describe('Game — settings', () => {
     }
   }
 
-  it('uses six letters for a trade, three for play and one trade per turn in new games', () => {
+  it('uses six letters for a trade, three for play and one swap and one purchase per turn in new games', () => {
     const g = new Game({ seed: 1 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 3, maxTradesPerTurn: 1 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 3, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
   });
 
   it('updates settings during the drawing phase', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 5, minWordLen: 3 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 3, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
   });
 
   it('clamps out-of-range and non-integer values', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 99, minWordLen: 0 });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 15, minWordLen: 2, maxTradesPerTurn: 1 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 15, minWordLen: 2, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
     g.updateSettings({ swapMinWordLen: 4.6, minWordLen: NaN });
-    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 2, maxTradesPerTurn: 1 });
+    expect(g.snapshot().settings).toEqual({ swapMinWordLen: 5, minWordLen: 2, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
   });
 
   it('refuses to update settings once playing', () => {
@@ -1057,12 +1077,12 @@ describe('Game — settings', () => {
     const g = makeDrawingGame(1);
     g.updateSettings({ swapMinWordLen: 6, minWordLen: 4 });
     const restored = Game.fromState(g.snapshot());
-    expect(restored.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 4, maxTradesPerTurn: 1 });
+    expect(restored.snapshot().settings).toEqual({ swapMinWordLen: 6, minWordLen: 4, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
 
     const legacy = g.snapshot() as Record<string, unknown>;
     delete legacy['settings'];
     const migrated = Game.fromState(legacy as unknown as import('@shared/types').GameState);
-    expect(migrated.snapshot().settings).toEqual({ swapMinWordLen: 7, minWordLen: 2, maxTradesPerTurn: 1 });
+    expect(migrated.snapshot().settings).toEqual({ swapMinWordLen: 7, minWordLen: 2, maxTradesPerTurn: 1, maxPurchasesPerTurn: 1 });
   });
 
   it('rejects a move whose word is shorter than minWordLen', () => {
@@ -1159,6 +1179,75 @@ describe('Game — settings', () => {
     reloaded.passTurn(first);
     reloaded.passTurn(second);
     expect(() => offer(reloaded, first)).not.toThrow();
+  });
+
+  it('defaults to one purchase independently of one accepted swap', () => {
+    const g = makeReadyGame(7);
+    const before = g.snapshot();
+    const from = before.turnIndex;
+    const to = nextInTurnOrder(before.turnOrder, from);
+    g.offerPurchase(from, to, before.players[to].rack[0]!.id);
+    g.respondSwap(to, true);
+    const bought = g.snapshot();
+    expect(bought.players[from].rack).toHaveLength(8);
+    expect(bought.players[to].rack).toHaveLength(7);
+    expect(bought.players[to].rack).toContainEqual(before.bag.at(-1));
+    expect(bought.bag).toHaveLength(before.bag.length - 1);
+    expect(bought.players[from].score).toBe(-10);
+    expect(bought.players[to].score).toBe(5);
+    expect(bought.events.at(-1)).toMatchObject({ kind: 'tilePurchase', fromSlot: from, toSlot: to });
+    expect(() => g.offerPurchase(from, to, bought.players[to].rack[0]!.id)).toThrow(/Лимит/);
+    g.offerSwap(from, to, bought.players[from].rack[0]!.id, bought.players[to].rack[0]!.id, 'КАРЕТА');
+    g.respondSwap(to, true);
+    expect(g.snapshot().players[from].rack).toHaveLength(8);
+  });
+
+  it('supports two purchases, persists the limit, refills to seven and restores extras on undo', () => {
+    const g = makeDrawingGame(7);
+    g.updateSettings({ maxPurchasesPerTurn: 2 });
+    drawToPlaying(g);
+    const before = g.snapshot();
+    const from = before.turnIndex;
+    const to = nextInTurnOrder(before.turnOrder, from);
+    const other = nextInTurnOrder(before.turnOrder, to);
+    g.offerPurchase(from, to, before.players[to].rack[0]!.id);
+    g.respondSwap(to, false);
+    expect(g.snapshot()).toEqual(before);
+    g.offerPurchase(from, to, before.players[to].rack[0]!.id);
+    expect(() => g.respondSwap(other, true)).toThrow(/адресат/);
+    g.respondSwap(to, true);
+    const restored = Game.fromState(g.snapshot());
+    restored.offerPurchase(from, other, before.players[other].rack[0]!.id);
+    restored.respondSwap(other, true);
+    const bought = restored.snapshot();
+    expect(bought.players[from].rack).toHaveLength(9);
+    expect(bought.players[from].score).toBe(-20);
+    expect(() => restored.offerPurchase(from, to, bought.players[to].rack[0]!.id)).toThrow(/Лимит/);
+    const move = bought.players[from].rack.slice(0, 3).map((tile, i) => ({
+      tileId: tile.id, row: 7, col: 7 + i, playedAs: tile.isBlank ? 'А' : tile.letter,
+    }));
+    expect(restored.submitMove(from, move).ok).toBe(true);
+    expect(restored.snapshot().players[from].rack).toHaveLength(7);
+    expect(restored.snapshot().bag).toHaveLength(bought.bag.length - 1);
+    restored.revertLastTurn(from);
+    expect(restored.snapshot().players[from].rack).toEqual(bought.players[from].rack);
+    expect(() => restored.offerPurchase(from, to, bought.players[to].rack[0]!.id)).toThrow(/Лимит/);
+    restored.passTurn(from);
+    restored.passTurn(to);
+    restored.passTurn(other);
+    expect(() => restored.offerPurchase(from, to, bought.players[to].rack[0]!.id)).toThrow(/Лимит/);
+  });
+
+  it('rejects purchases when disabled or when the seller cannot draw a replacement', () => {
+    const s = makeReadyGame(7).snapshot();
+    const from = s.turnIndex;
+    const to = nextInTurnOrder(s.turnOrder, from);
+    const tile = s.players[to].rack[0]!.id;
+    const disabled = Game.fromState({ ...s, settings: { ...s.settings, maxPurchasesPerTurn: 0 } });
+    expect(() => disabled.offerPurchase(from, to, tile)).toThrow(/Лимит/);
+    const empty = Game.fromState({ ...s, bag: [] });
+    expect(() => empty.offerPurchase(from, to, tile)).toThrow(/мешке/);
+    expect(empty.snapshot().players).toEqual(s.players);
   });
 
   it('honors a custom swapMinWordLen in offerSwap', () => {
