@@ -72,7 +72,7 @@ function renderEvent(e: GameEvent, nameOf: (s: number) => string): React.ReactNo
           <FishStamp slot={e.slot} />
           <div className="flex-1 min-w-0">
             <PlayerName slot={e.slot} nameOf={nameOf} /> — <span className="font-heading text-base font-semibold">{words || '—'}</span> — <span className="tabular-nums font-bold">{e.totalScore}</span>
-            {e.bingoBonus && <span className="ml-1 rounded bg-prem-tl/40 px-1 text-sm">+10 бинго</span>}
+            {e.bingoBonus && <span className="ml-1 rounded bg-prem-tl/40 px-1 text-sm">из них 10 за бинго</span>}
             {e.dictionaryWarnings.length > 0 && (
               <div className="text-sm text-ink-soft">не в словаре: {e.dictionaryWarnings.join(', ')}</div>
             )}
