@@ -1,4 +1,4 @@
-import { PURCHASE_COST, SWAP_COST, TILE_OWNER_REWARD, purchasesRemaining, tradesRemaining } from '@shared/trades.js';
+import { PURCHASE_COST, SWAP_COST, purchaseSellerReward, purchasesRemaining, tradesRemaining } from '@shared/trades.js';
 import { useGameStore } from '../store.js';
 import { useState } from 'react';
 import type { Player, Slot, Tile } from '@shared/types';
@@ -37,6 +37,8 @@ export function SwapDialog({ mode, mySlot, myRack, opponents, minWordLen, onClos
   const isPurchase = mode === 'purchase';
   const countRemaining = isPurchase ? purchasesRemaining : tradesRemaining;
   const remaining = useGameStore((s) => s.state === null ? 0 : countRemaining(s.state));
+  const hasReplacement = useGameStore((s) => (s.state?.bag.length ?? 0) > 0);
+  const sellerReward = purchaseSellerReward(hasReplacement);
   const selectable = opponents.filter((p) => p.rackVisible);
   const [targetSlot, setTargetSlot] = useState<Slot | null>(selectable[0]?.slot ?? null);
   const [giveId, setGiveId] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export function SwapDialog({ mode, mySlot, myRack, opponents, minWordLen, onClos
         <h2 className="font-heading text-2xl font-bold" style={{ color: myFish.deep }}>{isPurchase ? 'Купить букву' : 'Обмен буквой'}</h2>
 
         <p className="mt-1 text-sm text-ink-soft">
-          {isPurchase ? `Ещё покупок: ${remaining} · −${PURCHASE_COST} тебе, +${TILE_OWNER_REWARD} и плитка из мешка продавцу`
+          {isPurchase ? `Ещё покупок: ${remaining} · −${PURCHASE_COST} тебе · продавцу +${sellerReward}${hasReplacement ? ' и плитка из мешка' : ''}`
             : `Ещё обменов: ${remaining} · ${SWAP_COST} очков за плитку`}
         </p>
 
