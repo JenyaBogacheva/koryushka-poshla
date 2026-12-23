@@ -108,6 +108,7 @@ export type TilePurchaseRecord = {
   fromSlot: Slot;
   toSlot: Slot;
   tookLetter: Letter;
+  sellerReward?: number; // older records paid the seller 5 points
   timestamp: number;
 };
 

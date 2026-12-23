@@ -142,7 +142,7 @@ function renderEvent(e: GameEvent, nameOf: (s: number) => string): React.ReactNo
           <div>
             <PlayerName slot={e.fromSlot} nameOf={nameOf} /> купил{isFemName(nameOf(e.fromSlot)) ? 'а' : ''}{' '}
             {e.tookLetter || '★'} у <PlayerName slot={e.toSlot} nameOf={nameOf} />{' '}
-            <span className="tabular-nums font-bold">−{PURCHASE_COST}/+{TILE_OWNER_REWARD}</span>
+            <span className="tabular-nums font-bold">−{PURCHASE_COST}/+{e.sellerReward ?? TILE_OWNER_REWARD}</span>
           </div>
         </div>
       );

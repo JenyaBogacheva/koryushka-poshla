@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PURCHASE_COST, TILE_OWNER_REWARD } from '@shared/trades.js';
+import { PURCHASE_COST, purchaseSellerReward, TILE_OWNER_REWARD } from '@shared/trades.js';
 import type { GameState, Slot } from '@shared/types';
 import { sendRespondSwap, sendCancelSwap } from '../ws.js';
 import { fishForSlot } from '../fish.js';
@@ -18,6 +18,8 @@ export function SwapBanner({ state, mySlot }: Props) {
   const isTarget = mySlot === offer.toSlot;
   const isInitiator = mySlot === offer.fromSlot;
   const isParticipant = isTarget || isInitiator;
+  const hasReplacement = state.bag.length > 0;
+  const sellerReward = offer.purchase ? purchaseSellerReward(hasReplacement) : TILE_OWNER_REWARD;
 
   // Bystanders have nothing to act on, so let them close the overlay locally.
   // Keyed by createdAt so the next offer re-opens it.
@@ -48,7 +50,7 @@ export function SwapBanner({ state, mySlot }: Props) {
           <>
             хочет купить плитку <strong>{requestedTile?.isBlank ? '★' : requestedTile?.letter}</strong> у{' '}
             <strong>{nameOf(offer.toSlot)}</strong> за {PURCHASE_COST} очков.
-            Продавец получит +{TILE_OWNER_REWARD} и плитку из мешка.
+            Продавец получит +{sellerReward} очков{hasReplacement ? ' и плитку из мешка' : ''}.
           </>
         ) : (
           <>
@@ -67,7 +69,7 @@ export function SwapBanner({ state, mySlot }: Props) {
                 className="font-heading rounded-full px-4 py-2 text-base font-semibold text-white shadow"
                 style={{ background: fromFish.accent }}
               >
-                {isFemName(nameOf(offer.toSlot)) ? 'Согласна' : 'Согласен'} (+{TILE_OWNER_REWARD})
+                {isFemName(nameOf(offer.toSlot)) ? 'Согласна' : 'Согласен'} (+{sellerReward})
               </button>
               <button
                 type="button"

@@ -1238,16 +1238,46 @@ describe('Game — settings', () => {
     expect(() => restored.offerPurchase(from, to, bought.players[to].rack[0]!.id)).toThrow(/Лимит/);
   });
 
-  it('rejects purchases when disabled or when the seller cannot draw a replacement', () => {
+  it('pays 5 for a sale with the last replacement tile and 10 for a sale after the bag empties', () => {
+    const s = makeReadyGame(7).snapshot();
+    const from = s.turnIndex;
+    const to = nextInTurnOrder(s.turnOrder, from);
+    const [first, second] = s.players[to].rack;
+    const g = Game.fromState({
+      ...s,
+      bag: s.bag.slice(-1),
+      settings: { ...s.settings, maxPurchasesPerTurn: 2 },
+    });
+
+    g.offerPurchase(from, to, first!.id);
+    g.respondSwap(to, true);
+    const afterFirst = g.snapshot();
+    expect(afterFirst.bag).toEqual([]);
+    expect(afterFirst.players[to].rack).toContainEqual(s.bag.at(-1));
+    expect(afterFirst.events.at(-1)).toMatchObject({ kind: 'tilePurchase', sellerReward: 5 });
+
+    const restored = Game.fromState(afterFirst);
+    restored.offerPurchase(from, to, second!.id);
+    restored.respondSwap(to, true);
+    const afterSecond = restored.snapshot();
+    expect(afterSecond.bag).toEqual([]);
+    expect(afterSecond.turnIndex).toBe(from);
+    expect(afterSecond.players[from].rack).toEqual([...s.players[from].rack, first, second]);
+    expect(afterSecond.players[to].rack).toEqual(afterFirst.players[to].rack.filter((tile) => tile.id !== second!.id));
+    expect(afterSecond.players[from].score).toBe(-20);
+    expect(afterSecond.players[to].score).toBe(15);
+    expect(afterSecond.events.at(-1)).toMatchObject({ kind: 'tilePurchase', sellerReward: 10 });
+    expect(() => restored.offerPurchase(from, to, afterSecond.players[to].rack[0]!.id)).toThrow(/Лимит/);
+  });
+
+  it('rejects purchases when disabled even with an empty bag', () => {
     const s = makeReadyGame(7).snapshot();
     const from = s.turnIndex;
     const to = nextInTurnOrder(s.turnOrder, from);
     const tile = s.players[to].rack[0]!.id;
-    const disabled = Game.fromState({ ...s, settings: { ...s.settings, maxPurchasesPerTurn: 0 } });
+    const disabled = Game.fromState({ ...s, bag: [], settings: { ...s.settings, maxPurchasesPerTurn: 0 } });
     expect(() => disabled.offerPurchase(from, to, tile)).toThrow(/Лимит/);
-    const empty = Game.fromState({ ...s, bag: [] });
-    expect(() => empty.offerPurchase(from, to, tile)).toThrow(/мешке/);
-    expect(empty.snapshot().players).toEqual(s.players);
+    expect(disabled.snapshot().players).toEqual(s.players);
   });
 
   it('honors a custom swapMinWordLen in offerSwap', () => {

@@ -9,7 +9,7 @@ import { scoreMove } from './scoring.js';
 import { checkWords } from './dictionary.js';
 import { compareLetterOrder, countCyrillicLetters } from './letters.js';
 import { MAX_PURCHASES_PER_TURN, RACK_SIZE, type SwapOffer } from '@shared/types.js';
-import { purchasesRemaining, PURCHASE_COST, SWAP_COST, TILE_OWNER_REWARD } from '@shared/trades.js';
+import { purchaseSellerReward, purchasesRemaining, PURCHASE_COST, SWAP_COST, TILE_OWNER_REWARD } from '@shared/trades.js';
 
 export type GameOpts = { seed: number };
 
@@ -370,7 +370,6 @@ export class Game {
 
   offerPurchase(fromSlot: Slot, toSlot: Slot, takeTileId: string): void {
     this.validateTileOffer(fromSlot, toSlot, takeTileId);
-    if (this.bag.tiles.length === 0) throw new Error('В мешке нет плитки на замену');
     if (purchasesRemaining(this.state) === 0) throw new Error('Лимит покупок или размер стойки исчерпан');
     this.queueTileOffer({ fromSlot, toSlot, takeTileId, purchase: true, createdAt: Date.now() });
   }
@@ -411,15 +410,16 @@ export class Game {
     }
 
     if (offer.purchase) {
-      if (this.bag.tiles.length === 0) throw new Error('В мешке нет плитки на замену');
       if (purchasesRemaining(this.state) === 0) throw new Error('Лимит покупок или размер стойки исчерпан');
-      const replacement = drawTiles(this.bag, 1)[0]!;
-      const taken = to.rack.splice(takeIdx, 1, replacement)[0]!;
+      const replacement = drawTiles(this.bag, 1);
+      const sellerReward = purchaseSellerReward(replacement.length > 0);
+      const taken = to.rack.splice(takeIdx, 1, ...replacement)[0]!;
       from.rack.push(taken);
       from.score -= PURCHASE_COST;
+      to.score += sellerReward;
       this.state.events.push({
         kind: 'tilePurchase', fromSlot: offer.fromSlot, toSlot: offer.toSlot,
-        tookLetter: taken.isBlank ? '' : taken.letter, timestamp: Date.now(),
+        tookLetter: taken.isBlank ? '' : taken.letter, sellerReward, timestamp: Date.now(),
       });
       // Undo of a prior rack action must not roll back a completed purchase.
       this.lastSnapshot = null;
@@ -434,13 +434,13 @@ export class Game {
       from.rack.push(takeTile);
       to.rack.push(giveTile);
       from.score -= SWAP_COST;
+      to.score += TILE_OWNER_REWARD;
       this.state.events.push({
         kind: 'swap', fromSlot: offer.fromSlot, toSlot: offer.toSlot, word: offer.word,
         gaveLetter: giveTile.isBlank ? '' : giveTile.letter,
         tookLetter: takeTile.isBlank ? '' : takeTile.letter, timestamp: Date.now(),
       });
     }
-    to.score += TILE_OWNER_REWARD;
     this.state.pendingSwap = null;
   }
 

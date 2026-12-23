@@ -5,6 +5,10 @@ export const SWAP_COST = 5;
 export const PURCHASE_COST = 10;
 export const TILE_OWNER_REWARD = 5;
 
+export function purchaseSellerReward(hasReplacement: boolean): number {
+  return hasReplacement ? TILE_OWNER_REWARD : PURCHASE_COST;
+}
+
 function acceptedThisTurn({ events, turnIndex }: GameState, kind: 'swap' | 'tilePurchase'): number {
   let count = 0;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -24,5 +28,5 @@ export function purchasesRemaining(state: GameState): number {
   const limit = state.settings.maxPurchasesPerTurn;
   const remaining = limit - acceptedThisTurn(state, 'tilePurchase');
   const space = RACK_SIZE + limit - state.players[state.turnIndex].rack.length;
-  return Math.max(0, Math.min(remaining, space, state.bag.length));
+  return Math.max(0, Math.min(remaining, space));
 }
