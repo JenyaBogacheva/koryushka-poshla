@@ -1,3 +1,4 @@
+import type { DictionaryMatch } from '@shared/wordCheck';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -26,14 +27,14 @@ function load(): void {
   knownNormalized = new Set([...knownRaw].map(normalize));
 }
 
-export function checkWords(words: string[]): string[] {
+export function dictionaryMatch(word: string): DictionaryMatch {
   load();
-  const unknown: string[] = [];
-  for (const w of words) {
-    const upper = w.toUpperCase();
-    if (knownRaw!.has(upper)) continue;
-    if (knownNormalized!.has(normalize(upper))) continue;
-    unknown.push(upper);
-  }
-  return unknown;
+  const upper = word.toUpperCase();
+  if (knownRaw!.has(upper)) return 'exact';
+  if (knownNormalized!.has(normalize(upper))) return 'substitution';
+  return 'missing';
+}
+
+export function checkWords(words: string[]): string[] {
+  return words.filter((word) => dictionaryMatch(word) === 'missing').map((word) => word.toUpperCase());
 }

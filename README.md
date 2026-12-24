@@ -26,3 +26,14 @@ npm start          # production: single Express on :3000 serves client + /ws
   in one sitting; past games persist only between redeploys, not across them.
 - Free-tier dynos spin down after ~15 minutes of inactivity. The first connection after
   sleep takes roughly 30 seconds while the dyno wakes up — this is not a bug.
+
+## Optional GPT word checker
+
+Set `OPENAI_API_KEY` in the server process or the Render service environment. The
+default Responses API model is `gpt-5.4-mini`. Set `OPENAI_WORD_CHECK_MODEL` to
+use another model that supports Structured Outputs.
+
+Signed-in family players can open «Проверить слово» during a game. Only the
+requested word is sent to OpenAI. Without a key or during a provider outage,
+the app reports the local dictionary match. The checker is advisory and
+does not spend API credits during move previews or submissions.

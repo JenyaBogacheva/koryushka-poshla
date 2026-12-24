@@ -226,6 +226,7 @@ export type BadgeKind =
 
 export type ClientMessage =
   | { type: 'join'; slot: Slot; name: string; password: string }
+  | { type: 'checkWord'; requestId: number; word: string }
   | { type: 'submitMove'; placements: Placement[] }
   | { type: 'giveAssist'; toSlot: Slot }
   | { type: 'suggestWord'; word: string }
@@ -251,6 +252,7 @@ export type MovePreview =
   | { ok: false; reason: string };
 
 export type ServerMessage =
+  | import('./wordCheck.js').WordCheckReply
   | { type: 'lobby'; slots: [LobbySlot, LobbySlot, LobbySlot] }
   | { type: 'state'; state: GameState }
   | { type: 'moveAccepted'; moveRecord: MoveRecord; dictionaryWarnings: string[] }

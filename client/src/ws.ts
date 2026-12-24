@@ -106,6 +106,11 @@ export function connect(): void {
       case 'moveRejected':
         store.setError(msg.reason);
         return;
+      case 'wordCheckResult':
+        if (msg.requestId > (store.wordCheckReply?.requestId ?? 0)) {
+          useGameStore.setState({ wordCheckReply: msg });
+        }
+        return;
       case 'movePreview':
         store.setMovePreview(msg.preview);
         return;
