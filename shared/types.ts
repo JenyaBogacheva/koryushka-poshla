@@ -49,6 +49,7 @@ export type MoveRecord = {
 export type AssistRecord = {
   kind: 'assist';
   helperSlot: Slot; // player awarded +5 for helping
+  helpedSlot?: Slot; // player who awarded the points, absent in old games
   points: 5;
   timestamp: number;
 };
