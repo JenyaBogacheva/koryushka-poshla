@@ -1,5 +1,5 @@
 import type { Board, Placement, WordFormed } from '@shared/types';
-import { PREMIUMS } from '@shared/premiums.js';
+import { premiumsForBoard } from '@shared/premiums.js';
 import { loadTileDistribution } from './data/index.js';
 import { RACK_SIZE } from '@shared/types.js';
 
@@ -34,6 +34,7 @@ export function scoreMove(
   newPlacements: Placement[],
   opts: ScoreMoveOpts,
 ): ScoreMoveResult {
+  const premiums = premiumsForBoard(board.length);
   let total = 0;
   const perWord: Array<WordFormed & { score: number }> = [];
 
@@ -44,7 +45,7 @@ export function scoreMove(
       const cell = board[c.row]![c.col]!;
       // Blanks score 0; otherwise look up the played-as letter's canonical points.
       const pts = cell.fromBlank ? 0 : pointsOfPlayedAs(cell.playedAs);
-      const premium = PREMIUMS[c.row]![c.col];
+      const premium = premiums[c.row]![c.col];
       let letterScore = pts;
       if (premium === 'DL') letterScore *= 2;
       else if (premium === 'TL') letterScore *= 3;
@@ -63,7 +64,8 @@ export function scoreMove(
   const bingoBonus = newPlacements.length >= RACK_SIZE;
   if (bingoBonus) total += 10;
 
-  const centerNowUsed = newPlacements.some((p) => p.row === 7 && p.col === 7);
+  const center = Math.floor(board.length / 2);
+  const centerNowUsed = newPlacements.some((p) => p.row === center && p.col === center);
 
   return { totalScore: total, perWord, bingoBonus, centerNowUsed };
 }

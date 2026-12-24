@@ -1,19 +1,22 @@
+import { LARGE_BOARD_SIZE } from '@shared/boardSize.js';
 import type { Board as BoardT } from '@shared/types';
-import { PREMIUMS } from '@shared/premiums';
+import { premiumsForBoard } from '@shared/premiums';
 import { Square } from './Square.js';
 
 const DEFAULT_SQUARE_SIZE = 42;
-const GRID = 15;
 
 type Props = { board: BoardT; readOnly?: boolean; size?: number };
 
 export function Board({ board, readOnly = false, size = DEFAULT_SQUARE_SIZE }: Props) {
-  return (
+  const grid = board.length;
+  const premiums = premiumsForBoard(grid);
+  const large = grid === LARGE_BOARD_SIZE;
+  const tiles = (
     <div
       className="grid bg-cell rounded"
       style={{
-        gridTemplateColumns: `repeat(${GRID}, ${size}px)`,
-        gridTemplateRows: `repeat(${GRID}, ${size}px)`,
+        gridTemplateColumns: `repeat(${grid}, ${size}px)`,
+        gridTemplateRows: `repeat(${grid}, ${size}px)`,
         padding: 4,
         boxShadow:
           '0 14px 36px rgba(50,40,25,0.28), 0 0 0 6px var(--color-panel), 0 0 0 7px rgba(60,50,35,0.28)',
@@ -26,7 +29,7 @@ export function Board({ board, readOnly = false, size = DEFAULT_SQUARE_SIZE }: P
             row={r}
             col={c}
             cell={cell}
-            premium={PREMIUMS[r]![c]!}
+            premium={premiums[r]![c]!}
             size={size}
             readOnly={readOnly}
           />
@@ -34,4 +37,9 @@ export function Board({ board, readOnly = false, size = DEFAULT_SQUARE_SIZE }: P
       )}
     </div>
   );
+  return large ? (
+    <div className="min-h-0 max-w-full overflow-auto p-2">
+      {tiles}
+    </div>
+  ) : tiles;
 }

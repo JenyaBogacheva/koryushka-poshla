@@ -1,3 +1,5 @@
+import type { BoardSize } from './boardSize.js';
+
 // Russian alphabet letter (one Cyrillic codepoint).
 export type Letter = string; // single Cyrillic uppercase character
 
@@ -16,10 +18,10 @@ export type Cell = {
   fromBlank: boolean;  // true if `tile.isBlank` was true at placement; affects blank-swap eligibility
 };
 
-export type Board = (Cell | null)[][]; // 15 rows × 15 cols
+export type Board = (Cell | null)[][];
 
 export type Premium = 'TW' | 'DW' | 'TL' | 'DL' | 'CENTER' | null;
-export type PremiumMap = Premium[][]; // 15×15
+export type PremiumMap = Premium[][];
 
 export type Placement = {
   tileId: string;
@@ -244,6 +246,7 @@ export type ClientMessage =
   | { type: 'revertLastTurn' }
   | { type: 'newGame' }
   | { type: 'drawTile' }
+  | { type: 'setBoardSize'; size: BoardSize }
   | { type: 'previewMove'; placements: Placement[] };
 
 export type MovePreview =

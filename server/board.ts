@@ -1,18 +1,19 @@
 import type { Board, Cell, Placement, Tile, WordFormed } from '@shared/types';
 
-export const SIZE = 15;
+import { STANDARD_BOARD_SIZE, type BoardSize } from '@shared/boardSize.js';
 
-export function createEmptyBoard(): Board {
-  return Array.from({ length: SIZE }, () => Array<Cell | null>(SIZE).fill(null));
+export const SIZE = STANDARD_BOARD_SIZE;
+
+export function createEmptyBoard(size: BoardSize = SIZE): Board {
+  return Array.from({ length: size }, () => Array<Cell | null>(size).fill(null));
 }
 
 export function isEmpty(board: Board): boolean {
-  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (board[r]![c] !== null) return false;
-  return true;
+  return board.every((row) => row.every((cell) => cell === null));
 }
 
-function inRange(row: number, col: number): boolean {
-  return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+export function inRange(board: Board, row: number, col: number): boolean {
+  return Number.isInteger(row) && Number.isInteger(col) && board[row]?.[col] !== undefined;
 }
 
 /**
@@ -22,7 +23,7 @@ function inRange(row: number, col: number): boolean {
 export function applyPlacements(board: Board, placements: Placement[], tiles: Tile[]): void {
   const tilesById = new Map(tiles.map((t) => [t.id, t]));
   for (const p of placements) {
-    if (!inRange(p.row, p.col)) {
+    if (!inRange(board, p.row, p.col)) {
       throw new Error(`Placement out of range: (${p.row}, ${p.col})`);
     }
     if (board[p.row]![p.col] !== null) {
@@ -48,12 +49,12 @@ function runThrough(board: Board, row: number, col: number, axis: Axis) {
   const { dr, dc } = DIR[axis];
   // walk back to start
   let r = row, c = col;
-  while (inRange(r - dr, c - dc) && board[r - dr]![c - dc] !== null) {
+  while (inRange(board, r - dr, c - dc) && board[r - dr]![c - dc] !== null) {
     r -= dr; c -= dc;
   }
   // walk forward, collecting cells
   const cells: { row: number; col: number; cell: Cell }[] = [];
-  while (inRange(r, c) && board[r]![c] !== null) {
+  while (inRange(board, r, c) && board[r]![c] !== null) {
     cells.push({ row: r, col: c, cell: board[r]![c]! });
     r += dr; c += dc;
   }

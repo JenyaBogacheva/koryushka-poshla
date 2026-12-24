@@ -90,7 +90,7 @@ export function PastGamesDetail({ id }: { id: string }) {
       style={{ gridTemplateColumns: '1fr 360px' }}
     >
       <BackLink href="#past" label="к списку" />
-      <div className="flex h-full min-h-0 flex-col items-center gap-10">
+      <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-10">
         <header className="flex w-full items-center gap-6 self-start" style={{ marginLeft: 6 }}>
           <div className="relative shrink-0" style={{ width: 170, height: 80 }}>
             <img
